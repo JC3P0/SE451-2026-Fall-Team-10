@@ -2,14 +2,33 @@ import { Router } from 'express';
 import { fail, requireRole } from '../util/http.js';
 import { parseLocalDateTime, localDateTime } from '../util/time.js';
 import { checkEligibility } from '../services/eligibility.js';
-import { aircraftFromBody, createBooking } from '../services/bookings.js';
+import {
+  addCfi, aircraftFromBody, cancelBooking, createBooking, createHold, getBookingRow, listBookings, toBooking,
+} from '../services/bookings.js';
+import { localTimestamp } from '../util/time.js';
+import { toId } from '../util/http.js';
 import { notImplemented } from './notImplemented.js';
 
 // Scheduling: holds, bookings, standby, cancel, CFI, close with Hobbs and charge.
 export function bookingRoutes() {
   const r = Router();
-  r.post('/holds', notImplemented('FR_10'));
-  r.delete('/holds/:id', notImplemented('FR_10'));
+  // FR_10: hold a slot for 5 minutes (Renter Pilot).
+  r.post('/holds', requireRole('Renter Pilot'), (req, res) => {
+    const { db, clock } = req.app.locals;
+    const { hold, message } = createHold(db, clock, req.user, req.body ?? {});
+    res.status(201).json({ hold, message });
+  });
+
+  // FR_10: release your own hold.
+  r.delete('/holds/:id', (req, res) => {
+    const { db, clock } = req.app.locals;
+    const id = toId(req.params.id);
+    const h = id && db.prepare('SELECT * FROM holds WHERE id = ?').get(id);
+    if (!h) fail(404, 'That hold does not exist.');
+    if (h.user_id !== req.user.id) fail(403, 'You can only release your own hold.');
+    if (!h.released_at) db.prepare('UPDATE holds SET released_at = ? WHERE id = ?').run(localTimestamp(clock.now()), h.id);
+    res.json({ message: 'The held time slot was released.' });
+  });
 
   // FR_16, FR_17: the booking panel's eligibility check (Figure 1). start/end default to now.
   r.get('/eligibility', requireRole('Renter Pilot'), (req, res) => {
@@ -35,10 +54,41 @@ export function bookingRoutes() {
     res.status(201).json({ booking, message });
   });
 
-  r.get('/bookings/mine', notImplemented('FR_11, FR_12'));
-  r.get('/bookings/:id', notImplemented('FR_08'));
-  r.post('/bookings/:id/cancel', notImplemented('FR_09, FR_11'));
-  r.post('/bookings/:id/cfi', notImplemented('FR_12'));
+  // FR_08, FR_11, FR_12: bookings where the user is the pilot or the CFI (D-35).
+  r.get('/bookings/mine', (req, res) => {
+    const { db } = req.app.locals;
+    const uid = req.user.id;
+    res.json({ bookings: listBookings(db, 'b.pilot_id = ? OR b.cfi_id = ?', [uid, uid]).map((b) => toBooking(b, uid)) });
+  });
+
+  // FR_08: one booking, for its pilot, its CFI, Mechanics and Administrators.
+  r.get('/bookings/:id', (req, res) => {
+    const { db } = req.app.locals;
+    const id = toId(req.params.id);
+    const row = id && getBookingRow(db, id);
+    if (!row) fail(404, 'That booking does not exist.');
+    const uid = req.user.id;
+    if (row.pilot_id !== uid && row.cfi_id !== uid && !['Mechanic', 'Administrator'].includes(req.user.role)) {
+      fail(403, 'You can only view your own bookings.');
+    }
+    res.json({ booking: toBooking(row, uid) });
+  });
+
+  // FR_11, FR_09: cancel your own future booking; standby requests are promoted in order.
+  r.post('/bookings/:id/cancel', (req, res) => {
+    const { db, clock } = req.app.locals;
+    const id = toId(req.params.id);
+    if (!id) fail(404, 'That booking does not exist.');
+    res.json(cancelBooking(db, clock, req.user, id));
+  });
+
+  // FR_12: add an available CFI to your own booking.
+  r.post('/bookings/:id/cfi', (req, res) => {
+    const { db, clock } = req.app.locals;
+    const id = toId(req.params.id);
+    if (!id) fail(404, 'That booking does not exist.');
+    res.json(addCfi(db, clock, req.user, id, req.body?.cfiId));
+  });
   r.post('/bookings/:id/close', notImplemented('FR_20, FR_21, FR_26'));
   return r;
 }

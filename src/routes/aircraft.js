@@ -7,6 +7,8 @@ import {
   ENDORSEMENT_TYPES, findAircraft, toDetail, toListItem, hobbs,
 } from '../services/aircraft.js';
 import { notImplemented } from './notImplemented.js';
+import { aircraftCalendar, calendarRange, toBlock } from '../services/schedule.js';
+import { parseSlot, throwBlocked } from '../services/bookings.js';
 
 const STAFF = ['Mechanic', 'Administrator'];
 const MAINTENANCE_FIELDS = {
@@ -252,9 +254,59 @@ export function aircraftRoutes() {
     res.sendFile(join(resolve(uploadDir), p.stored_name));
   });
 
-  r.get('/aircraft/:id/calendar', notImplemented('FR_07'));
-  r.get('/schedule', notImplemented('FR_07'));
-  r.post('/aircraft/:id/maintenance-blocks', notImplemented('FR_07, FR_09, QR_02'));
+  // FR_07: one aircraft's day or week calendar (any role).
+  r.get('/aircraft/:id/calendar', (req, res) => {
+    const { db } = req.app.locals;
+    const row = loadAircraft(req);
+    const { view, date } = req.query;
+    const { from, to } = calendarRange(view, date);
+    res.json({ aircraftId: row.id, view, from, to, ...aircraftCalendar(db, row.id, from, to) });
+  });
+
+  // FR_07: the whole fleet's schedule for the booking grid (Figure 1).
+  r.get('/schedule', (req, res) => {
+    const { db, clock } = req.app.locals;
+    const { view, date } = req.query;
+    const { from, to } = calendarRange(view, date);
+    const now = clock.now();
+    const rows = db.prepare('SELECT * FROM aircraft WHERE removed_at IS NULL ORDER BY tail_number').all();
+    res.json({
+      view, from, to,
+      aircraft: rows.map((row) => {
+        const { id, tailNumber, makeModel, status, statusReason } = toListItem(row, now);
+        return { id, tailNumber, makeModel, status, statusReason, ...aircraftCalendar(db, row.id, from, to) };
+      }),
+    });
+  });
+
+  // FR_07, FR_09, QR_02: Mechanics and Administrators block time for maintenance. A block may
+  // never overlap a confirmed booking (D-36); the check and insert are one transaction.
+  r.post('/aircraft/:id/maintenance-blocks', requireRole(...STAFF), (req, res) => {
+    const { db, clock } = req.app.locals;
+    const row = loadAircraft(req);
+    const now = clock.now();
+    const { start, end } = parseSlot(req.body, now, 'Maintenance block');
+    const reason = typeof req.body.reason === 'string' && req.body.reason.trim() ? req.body.reason.trim() : null;
+    const id = db.transaction(() => {
+      const clash = db
+        .prepare(`SELECT b.start_time, b.end_time, u.name FROM bookings b JOIN users u ON u.id = b.pilot_id
+                   WHERE b.aircraft_id = ? AND b.status IN ('confirmed', 'closed') AND b.start_time < ? AND b.end_time > ?
+                   ORDER BY b.start_time`)
+        .all(row.id, end, start);
+      if (clash.length) {
+        throwBlocked(409, row.tail_number, clash.map((b) => ({
+          code: 'OVERLAP', item: null, regulation: null,
+          message: `${row.tail_number} is booked by ${b.name} from ${b.start_time.replace('T', ' ')} to ${b.end_time.replace('T', ' ')}.`,
+        })), { standbyOffered: false, what: 'Maintenance block',
+          nextStep: 'Choose a time that does not overlap a confirmed booking, or ask the renter to cancel.' });
+      }
+      return Number(db
+        .prepare('INSERT INTO maintenance_blocks (aircraft_id, start_time, end_time, reason, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(row.id, start, end, reason, req.user.id, localTimestamp(now)).lastInsertRowid);
+    }).immediate();
+    const block = toBlock(db.prepare('SELECT * FROM maintenance_blocks WHERE id = ?').get(id));
+    res.status(201).json({ block, message: `Maintenance block saved for ${row.tail_number} from ${start.replace('T', ' ')} to ${end.replace('T', ' ')}.` });
+  });
 
   r.post('/aircraft/:id/squawks', notImplemented('FR_22, FR_23'));
   r.get('/squawks', notImplemented('FR_22'));

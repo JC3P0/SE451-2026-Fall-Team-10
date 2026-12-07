@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { fail, requireRole } from '../util/http.js';
-import { localTimestamp } from '../util/time.js';
+import { localTimestamp, parseLocalDateTime } from '../util/time.js';
 import { ROLES, findUserByEmail, findUserById, toUser } from '../services/users.js';
-import { notImplemented } from './notImplemented.js';
+import { cfiBusy } from '../services/bookings.js';
 
 const BCRYPT_COST = 10; // FR_02: passwords stored as bcrypt hashes (cost >= 10, D-61)
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -48,6 +48,16 @@ export function userRoutes() {
     res.status(201).json({ user, message: `Account created for ${user.name} (${user.role}).` });
   });
 
-  r.get('/cfis', notImplemented('FR_12'));
+  // FR_12: CFIs and whether each is available for [start, end) (any logged-in user).
+  r.get('/cfis', (req, res) => {
+    const { db } = req.app.locals;
+    const { start, end } = req.query;
+    const ranged = start !== undefined || end !== undefined;
+    if (ranged && (!parseLocalDateTime(start) || !parseLocalDateTime(end) || end <= start)) {
+      fail(400, 'start and end must be date-times like 2027-02-02T10:00, with end after start.');
+    }
+    const cfis = db.prepare("SELECT id, name FROM users WHERE role = 'CFI' ORDER BY name, id").all();
+    res.json({ cfis: cfis.map((c) => ({ id: c.id, name: c.name, available: ranged ? !cfiBusy(db, c.id, start, end) : true })) });
+  });
   return r;
 }

@@ -221,3 +221,18 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   sentence shown to the user is complete. `nextStep` combines one step per kind of failure.
   An eligibility `check` for a currency item reports its credentials-page `status` (Current,
   Due soon, Expired, Not on file) and `ok: false` also when it expires before the flight ends.
+- **D-77 — FR_10, FR_19.** A hold on a grounded aircraft (manual or automatic) returns **422**
+  with the airworthiness reasons, because the airworthiness rule is the real reason (API.md
+  allows 422 or 409). A hold that conflicts with a booking, block or another hold returns 409
+  with the blocked body.
+- **D-78 — FR_09.** When standby requests are promoted, a request is also skipped (stays
+  `standby`) if its start time has already passed, or if its chosen CFI has meanwhile become
+  busy (FR_12). Other renters' active holds do not stop a promotion: the standby request was
+  made first. The promoted renter is not emailed, because no FR requires a booking
+  confirmation email (Appendix A Q1 asks for one; listed with D-12 as owner wishes not in an FR).
+- **D-79 — FR_12.** A CFI can be added (or replaced) on the renter's own `confirmed` or
+  `standby` booking that has not ended. The CFI is checked against the booking's whole period.
+- **D-80 — FR_07, D-36.** A maintenance block follows the booking time rules: 30-minute steps,
+  end after start, and it cannot start in the past. A block may overlap another block.
+  Standby requests that overlap a new block are kept; they can only be promoted if the block
+  is gone (they never are confirmed on top of a block).

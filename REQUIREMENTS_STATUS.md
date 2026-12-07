@@ -16,12 +16,12 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 | FR_04 | Aircraft specifications on one page | Met | 3 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
 | FR_05 | Maintenance summary for renters | Met | 5 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
 | FR_06 | Full logbook scans for Mechanics/Admins only | Met | 4 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/util/upload.js` |
-| FR_07 | Day and week calendar | Not implemented | 5 | `tests/scheduling.test.js` | — |
-| FR_08 | Book in 30-minute increments | Not implemented | 10 | `tests/scheduling.test.js` | — |
-| FR_09 | No overlapping confirmed bookings; standby | Not implemented | 11 | `tests/scheduling.test.js` | — |
-| FR_10 | 5-minute hold | Not implemented | 6 | `tests/scheduling.test.js` | — |
-| FR_11 | Cancel own future booking | Not implemented | 5 | `tests/scheduling.test.js` | — |
-| FR_12 | Add an available CFI | Not implemented | 7 | `tests/scheduling.test.js` | — |
+| FR_07 | Day and week calendar | Met | 5 | `tests/scheduling.test.js` | `src/services/schedule.js`, `src/routes/aircraft.js` |
+| FR_08 | Book in 30-minute increments | Met | 10 | `tests/scheduling.test.js` | `src/services/bookings.js` (`createBooking`, `parseSlot`) |
+| FR_09 | No overlapping confirmed bookings; standby | Met | 11 | `tests/scheduling.test.js` | `src/services/bookings.js` (`slotConflicts`, `cancelBooking`) |
+| FR_10 | 5-minute hold | Met | 6 | `tests/scheduling.test.js` | `src/services/bookings.js` (`createHold`), `src/routes/bookings.js` |
+| FR_11 | Cancel own future booking | Met | 5 | `tests/scheduling.test.js` | `src/services/bookings.js` (`cancelBooking`) |
+| FR_12 | Add an available CFI | Met | 7 | `tests/scheduling.test.js` | `src/services/bookings.js` (`addCfi`, `cfiBusy`), `src/routes/users.js` |
 | FR_13 | Upload PDF/JPG/PNG up to 10 MB | Met | 11 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/util/upload.js` |
 | FR_14 | Endorsement counts only after CFI approval | Met | 6 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/services/eligibility.js` |
 | FR_15 | Expiration date per currency item | Met | 6 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/services/eligibility.js` |
@@ -37,7 +37,7 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 | FR_25 | Admin manages aircraft and rates | Met | 10 | `tests/admin-billing.test.js` | `src/routes/aircraft.js` |
 | FR_26 | Charge = Hobbs hours x rate | Not implemented | 3 | `tests/admin-billing.test.js` | — |
 | QR_01 | Safety: regulatory compliance of bookings | Not implemented | 6 | `tests/airworthiness.test.js`, `tests/qr01-safety.test.js` | — |
-| QR_02 | Reliability: conflict-free scheduling | Not implemented | 5 | `tests/qr02-reliability.test.js` | — |
+| QR_02 | Reliability: conflict-free scheduling | Met (5/5 pass; re-verified in Group 6) | 5 | `tests/qr02-reliability.test.js` | `src/services/bookings.js` (`BEGIN IMMEDIATE` transactions) |
 | QR_03 | Usability: fast and simple booking | Not implemented — **no automated test yet** (Phase 3 Playwright + manual) | 0 | — | — |
 
 Requirements without an automated test: **QR_03** only. Its click-count criterion (≤ 5 clicks to Confirm Booking on desktop and phone) is a Phase 3 Playwright test (TEST_PLAN.md); the 10-pilot usability test and the 1-month survey are manual (DECISIONS.md D-14). QR_02's "0 double bookings in the first 3 months of operation" also cannot be automated; its load-test criterion is covered.

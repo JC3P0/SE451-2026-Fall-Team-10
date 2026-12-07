@@ -122,14 +122,14 @@ export function nextStepFor(reasons) {
  * FR_17 blocked-booking body (docs/API.md): error names the aircraft and, for rule violations,
  * cites the regulation; reasons lists every failed rule; nextStep says what to do.
  */
-export function blockedBody(tail, reasons, { standbyOffered } = {}) {
+export function blockedBody(tail, reasons, { standbyOffered, what = 'Booking', nextStep } = {}) {
+  const messages = reasons.map((r) => r.message).join(' ');
   const body = {
     blocked: true,
-    error: `Booking blocked: ${reasons.map((r) => r.message).join(' ')}`,
+    error: messages.includes(tail) ? `${what} blocked: ${messages}` : `${what} for ${tail} blocked: ${messages}`,
     reasons,
-    nextStep: nextStepFor(reasons),
+    nextStep: nextStep ?? nextStepFor(reasons),
   };
-  if (!body.error.includes(tail)) body.error = `Booking for ${tail} blocked: ${reasons.map((r) => r.message).join(' ')}`;
   if (standbyOffered !== undefined) body.standbyOffered = standbyOffered;
   return body;
 }

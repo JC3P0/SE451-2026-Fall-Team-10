@@ -1,7 +1,9 @@
 // Bookings: create, conflicts, serialization. FR_08, FR_09, FR_10, FR_12, FR_16, FR_17, QR_01, QR_02.
 import { HttpError, fail, toId } from '../util/http.js';
 import { localTimestamp, parseLocalDateTime } from '../util/time.js';
-import { findAircraft, hobbs } from './aircraft.js';
+import { airworthiness, findAircraft, hobbs } from './aircraft.js';
+
+const HOLD_MINUTES = 5; // FR_10
 import { blockedBody, checkEligibility } from './eligibility.js';
 
 const BOOKING_SELECT = `
@@ -140,6 +142,103 @@ export function throwBlocked(status, tail, reasons, opts) {
  * The checks and the insert run in ONE `BEGIN IMMEDIATE` transaction, so two requests can never
  * both confirm an overlapping slot (QR_02, AGENTS.md §5).
  */
+/** Active hold object (docs/API.md). */
+export function toHold(h) {
+  return { id: h.id, aircraftId: h.aircraft_id, start: h.start_time, end: h.end_time, expiresAt: h.expires_at };
+}
+
+/**
+ * FR_10: hold a slot for 5 minutes while the renter finishes booking (D-33). No pilot
+ * eligibility check here (the booking does that), but a grounded aircraft cannot be held.
+ * A new hold releases the user's previous holds. Check and insert are one transaction (QR_02).
+ */
+export function createHold(db, clock, user, body) {
+  const now = clock.now();
+  const { start, end } = parseSlot(body, now, 'Hold');
+  aircraftFromBody(db, body, 'Hold');
+  const id = db.transaction(() => {
+    const nowTs = localTimestamp(now);
+    const plane = findAircraft(db, toId(body.aircraftId));
+    const air = airworthiness(plane, now);
+    if (air.reasons.length) {
+      throwBlocked(422, plane.tail_number, air.reasons.map((r) => ({ code: r.code, item: r.cause, message: r.message, regulation: r.regulation })), { what: 'Hold' });
+    }
+    const conflicts = slotConflicts(db, { plane, start, end, userId: user.id, nowTs });
+    if (conflicts.length) {
+      throwBlocked(409, plane.tail_number, conflicts, { what: 'Hold', standbyOffered: conflicts.every((c) => c.code === 'OVERLAP') });
+    }
+    db.prepare('UPDATE holds SET released_at = ? WHERE user_id = ? AND released_at IS NULL').run(nowTs, user.id);
+    const expires = new Date(now.getTime() + HOLD_MINUTES * 60 * 1000);
+    return Number(db
+      .prepare('INSERT INTO holds (aircraft_id, user_id, start_time, end_time, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(plane.id, user.id, start, end, nowTs, localTimestamp(expires)).lastInsertRowid);
+  }).immediate();
+  const hold = toHold(db.prepare('SELECT * FROM holds WHERE id = ?').get(id));
+  return { hold, message: `Slot held for you until ${hold.expiresAt.slice(11)}. Confirm the booking within 5 minutes.` };
+}
+
+/**
+ * FR_09, FR_11: cancel a booking or standby request that has not started. When a confirmed
+ * booking is cancelled, overlapping standby requests are promoted in the order requested; each
+ * is re-checked (eligibility, airworthiness, confirmed bookings, maintenance blocks, CFI) and
+ * skipped if it fails (D-32). Everything runs in one transaction (QR_02).
+ */
+export function cancelBooking(db, clock, user, bookingId) {
+  const now = clock.now();
+  const promotedIds = db.transaction(() => {
+    const nowTs = localTimestamp(now);
+    const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(bookingId);
+    if (!b) fail(404, 'That booking does not exist.');
+    if (b.pilot_id !== user.id) fail(403, 'You can only cancel your own bookings.');
+    if (!['confirmed', 'standby'].includes(b.status)) fail(400, `This booking cannot be cancelled because it is ${b.status}.`);
+    if (!(now < parseLocalDateTime(b.start_time))) fail(400, 'This booking has already started, so it can no longer be cancelled.');
+    db.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(nowTs, b.id);
+    if (b.status !== 'confirmed') return [];
+
+    const promoted = [];
+    const candidates = db
+      .prepare(`SELECT * FROM bookings WHERE aircraft_id = ? AND status = 'standby' AND start_time < ? AND end_time > ?
+                ORDER BY requested_at, id`)
+      .all(b.aircraft_id, b.end_time, b.start_time);
+    for (const s of candidates) {
+      if (parseLocalDateTime(s.start_time) < now) continue; // already started
+      const plane = findAircraft(db, s.aircraft_id);
+      if (!plane) continue;
+      if (!checkEligibility(db, { pilotId: s.pilot_id, plane, start: s.start_time, end: s.end_time, now }).eligible) continue;
+      const blocking = slotConflicts(db, { plane, start: s.start_time, end: s.end_time, userId: s.pilot_id, nowTs, excludeBookingId: s.id })
+        .filter((c) => c.code !== 'HOLD');
+      if (blocking.length) continue;
+      if (s.cfi_id && cfiBusy(db, s.cfi_id, s.start_time, s.end_time, s.id)) continue;
+      db.prepare("UPDATE bookings SET status = 'confirmed', confirmed_at = ? WHERE id = ?").run(nowTs, s.id);
+      promoted.push(s.id);
+    }
+    return promoted;
+  }).immediate();
+  const booking = toBooking(getBookingRow(db, bookingId), user.id);
+  const promoted = promotedIds.map((id) => toBooking(getBookingRow(db, id)));
+  return { booking, promoted, message: `Booking for ${booking.tailNumber} on ${show(booking.start)} was cancelled.` };
+}
+
+/** FR_12: add a CFI who is available for the whole booking to the renter's own booking. */
+export function addCfi(db, clock, user, bookingId, cfiIdRaw) {
+  const now = clock.now();
+  db.transaction(() => {
+    const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(bookingId);
+    if (!b) fail(404, 'That booking does not exist.');
+    if (b.pilot_id !== user.id) fail(403, 'You can only add a CFI to your own bookings.');
+    if (!['confirmed', 'standby'].includes(b.status) || !(now < parseLocalDateTime(b.end_time))) {
+      fail(400, `A CFI can only be added to a future booking (this one is ${b.status}).`);
+    }
+    const cfi = requireCfiUser(db, cfiIdRaw);
+    if (cfiBusy(db, cfi.id, b.start_time, b.end_time, b.id)) {
+      throwBlocked(409, findAircraft(db, b.aircraft_id)?.tail_number ?? '', cfiUnavailableReasons(cfi, b.start_time, b.end_time), { what: 'Adding the CFI', standbyOffered: false });
+    }
+    db.prepare('UPDATE bookings SET cfi_id = ? WHERE id = ?').run(cfi.id, b.id);
+  }).immediate();
+  const booking = toBooking(getBookingRow(db, bookingId), user.id);
+  return { booking, message: `${booking.cfiName} was added as CFI to your ${booking.tailNumber} booking.` };
+}
+
 export function createBooking(db, clock, user, body) {
   const now = clock.now();
   const { start, end } = parseSlot(body, now);
