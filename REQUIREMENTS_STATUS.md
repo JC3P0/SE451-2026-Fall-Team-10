@@ -10,8 +10,8 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 
 | Req | Requirement | Status | Tests | Test file(s) | Code |
 |---|---|---|---|---|---|
-| FR_01 | Log in with email and password | Not implemented | 8 | `tests/accounts.test.js` | — |
-| FR_02 | Only an Administrator creates accounts; one of four roles | Not implemented | 18 | `tests/accounts.test.js` | — |
+| FR_01 | Log in with email and password | Met | 8 | `tests/accounts.test.js` | `src/routes/auth.js` |
+| FR_02 | Only an Administrator creates accounts; one of four roles | Met | 18 | `tests/accounts.test.js` | `src/routes/users.js`, `src/services/users.js` |
 | FR_03 | Fleet list (tail, make/model, rate, status) | Not implemented | 4 | `tests/fleet.test.js` | — |
 | FR_04 | Aircraft specifications on one page | Not implemented | 3 | `tests/fleet.test.js` | — |
 | FR_05 | Maintenance summary for renters | Not implemented | 5 | `tests/fleet.test.js` | — |

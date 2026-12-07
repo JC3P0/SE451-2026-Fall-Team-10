@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from './clock.js';
 import { openDatabase } from './db/index.js';
 import { runDailyJobs } from './jobs/daily.js';
-import { authRoutes } from './routes/auth.js';
+import { authRoutes, requireLogin } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
 import { aircraftRoutes } from './routes/aircraft.js';
 import { bookingRoutes } from './routes/bookings.js';
 import { credentialRoutes } from './routes/credentials.js';
 import { demoRoutes } from './routes/demo.js';
+import { errorHandler } from './util/http.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -51,18 +52,20 @@ export function createApp({
   );
 
   const api = express.Router();
+  api.use(requireLogin); // FR_01: 401 for every route except POST /api/auth/login
   api.use(authRoutes());
   api.use(userRoutes());
   api.use(aircraftRoutes());
   api.use(bookingRoutes());
   api.use(credentialRoutes());
   if (process.env.NODE_ENV !== 'production') api.use(demoRoutes());
-  // Phase 1: any other /api path is also a stub. Phase 2 replaces this with
-  // 401 (not logged in) / 404 (unknown route) JSON responses.
+  // Unknown /api routes: 404 (after the 401 check above).
   api.use((req, res) => {
-    res.status(501).json({ error: 'Not implemented yet. Planned for Phase 2.' });
+    res.status(404).json({ error: `There is no API route ${req.method} ${req.originalUrl}.` });
   });
+  api.use(errorHandler);
   app.use('/api', api);
+  app.use(errorHandler); // e.g. malformed JSON bodies, which fail before routing
 
   app.use(express.static(`${ROOT}public`));
   return app;
