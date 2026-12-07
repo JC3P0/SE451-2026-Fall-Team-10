@@ -8,12 +8,15 @@ spec wording, not against our own interpretation of it).
 
 Run on 2026-12-06 from a clean checkout of the committed code (fresh `npm ci`, then
 `npm run seed`, `npm test`, `npm run test:e2e`). No test or application code was changed in Phase 4
-before this run.
+before this run. After checkpoint 1 the team approved fixing bug B-1 test-first (DECISIONS.md
+D-111); both suites were run again after the fix (last two rows).
 
 | Suite | Command | Result |
 |---|---|---|
 | API (vitest + supertest) | `npm test` | **188 tests in 8 files: 188 passed, 0 failed** |
 | Browser (Playwright, Chromium) | `npm run test:e2e` | **44 tests in 10 files: 44 passed, 0 failed** (1.2 min) |
+| API, after the bug B-1 fix (3 new tests) | `npm test` | **191 tests in 8 files: 191 passed, 0 failed** |
+| Browser, after the bug B-1 fix | `npm run test:e2e` | **44 passed, 0 failed** (QR_03 still 3 / 3) |
 
 Figures printed by the tests:
 
@@ -65,24 +68,26 @@ version Playwright 1.65 wants cannot be downloaded there. On a normal Mac, `npm 
 | FR_18 | Email a pilot 30 days before a currency item expires | **Partial** | **Environment** (also timing, see notes) | 5 API tests `eligibility.test.js`; `demo.spec.js` (Taylor). The "email" is an outbox row, never delivered; and the job only runs on start-up, on a login and from Demo tools, so on a day with no login the reminder is late |
 | FR_19 | Only a Mechanic grounds / returns to service | **Met** | | 7 API tests `airworthiness.test.js`; `staff.spec.js` (Mechanic yes, Administrator no buttons) |
 | FR_20 | Automatic grounding when the annual passes or the 100-hour time is reached | **Met** | | 5 API tests `airworthiness.test.js`; 2 QR_01 tests; `demo.spec.js` (N77001) |
-| FR_21 | Renter must enter the ending Hobbs to close a booking | **Partial** | **Agent** | 5 API tests `airworthiness.test.js`; demo step 6. Ending Hobbs is required, but **bug B-1**: if a later flight on the same aircraft is closed first, the renter of the earlier flight cannot enter his true ending Hobbs (refused as "below current Hobbs") |
+| FR_21 | Renter must enter the ending Hobbs to close a booking | **Met** (after fix B-1) | | 5 + 2 API tests `airworthiness.test.js` (incl. out-of-order closing); demo step 6; page `bookings.html`. Bug B-1 found in Phase 4 and fixed (D-111) |
 | FR_22 | Renter reports a squawk | **Met** | | 3 API tests `airworthiness.test.js`; `demo.spec.js`, `staff.spec.js`; page `aircraft.html` |
 | FR_23 | Email the Mechanic when a squawk is reported | **Partial** | **Environment** | 1 API test `airworthiness.test.js`; `demo.spec.js`. Written to every Mechanic's outbox; no email is delivered |
 | FR_24 | Notify every renter with a future booking when the aircraft is grounded | **Partial** | **Environment** (also timing, see notes) | 4 API tests `airworthiness.test.js`; `staff.spec.js`, `demo.spec.js`. The notice is an outbox row; the renter never receives it and the app shows no in-app notice. Annual-date groundings are announced only when the daily job runs |
 | FR_25 | Administrator adds, edits, removes aircraft and hourly rates | **Met** | | 10 API tests `admin-billing.test.js`; `staff.spec.js` FR_25; page `aircraft-admin.html` |
-| FR_26 | Charge = recorded Hobbs hours × hourly rate | **Partial** | **Agent** | 3 API tests `admin-billing.test.js`; demo step 6 ($225.00). **Bug B-1**: when flights are closed out of order, the later renter is charged for the earlier renter's hours too (reproduced: 1.5 h flown, 3.0 h / $300 charged) |
+| FR_26 | Charge = recorded Hobbs hours × hourly rate | **Met** (after fix B-1) | | 3 API tests `admin-billing.test.js` + 2 in `airworthiness.test.js` (out-of-order: each renter charged only their own 1.5 h = $150); demo step 6 ($225.00). Bug B-1 fixed (D-111) |
 | QR_01 | Never confirm for a grounded aircraft or a pilot lacking a required, current, **CFI-approved** credential | **Partial** | **Spec** | 5 tests `qr01-safety.test.js` + 1 `airworthiness.test.js`: 75/75 invalid blocked, 50/50 valid accepted, blocked 3 ms after grounding. Both fit criteria are met, but medical, flight review and 90-day landings dates are entered by the pilot and are **not CFI-approved**; FR_14/FR_15 only require approval for endorsements (D-03) |
 | QR_02 | Never store overlapping bookings or a booking and a block | **Partial** | **Environment** | 5 tests `qr02-reliability.test.js` (load test above, 0 overlaps); SQLite triggers (D-85); `standby.spec.js`. The second fit criterion (0 double bookings in the first 3 months of operation) needs real operation |
 | QR_03 | A renter books without training or help | **Partial** | **Environment** | `e2e/qr03.spec.js`: 3 clicks desktop / 3 taps phone (≤ 5). The 10-pilot usability test (90% in under 3 minutes) and the 1-month survey (80% "easy") need real users |
 
-**Totals: 19 Met, 10 Partial, 0 Missing** (FR: 19 Met, 7 Partial; QR: 3 Partial).
-Causes of the 10 Partials: Spec 3 (FR_09, FR_12, QR_01), Agent 2 (FR_21, FR_26, both bug B-1),
-Environment 5 (FR_18, FR_23, FR_24, QR_02, QR_03).
+**Totals: 21 Met, 8 Partial, 0 Missing** (FR: 21 Met, 5 Partial; QR: 3 Partial).
+Causes of the 8 Partials: Spec 3 (FR_09, FR_12, QR_01), Environment 5 (FR_18, FR_23, FR_24,
+QR_02, QR_03), Agent 0. At checkpoint 1 (before the fix) FR_21 and FR_26 were Partial (Agent,
+bug B-1): 19 Met, 10 Partial.
 
 Compared with Phase 3, which listed every FR as Met: Phase 3 marked a requirement Met when its
-tests passed. Phase 4 asked whether those tests prove the **wording**. Seven requirements that
-Phase 3 marked Met are now Partial (FR_09, FR_12, FR_18, FR_21, FR_23, FR_24, FR_26), QR_01 and
-QR_02 are now Partial, and QR_03 stays Partial. No test failed.
+tests passed. Phase 4 asked whether those tests prove the **wording**. Five requirements that
+Phase 3 marked Met are now Partial (FR_09, FR_12, FR_18, FR_23, FR_24), QR_01 and QR_02 are now
+Partial, and QR_03 stays Partial. FR_21 and FR_26 were Partial because of bug B-1 and are Met
+again after its test-first fix. No existing test failed or was changed.
 
 ## Phase 4 verification notes, requirement by requirement
 
@@ -137,11 +142,13 @@ Each note compares the spec wording with what the evidence actually shows.
   buttons. Proven.
 - **FR_20** — Annual passing and 100.0 hours reached both ground the aircraft at the moment the
   data is read, with no human action. Proven.
-- **FR_21** — Closing without an ending Hobbs is refused. But the starting Hobbs is taken from
-  the aircraft's current meter at closing time, so flights must be closed in the order they were
-  flown. **Bug B-1** (found in Phase 4 by a probe, not by a test): Jordan flies 1000.0 → 1001.5,
-  Pat flies 1001.5 → 1003.0 and closes first; Pat's close is accepted, and Jordan's true ending
-  1001.5 is then refused as "below the current Hobbs 1003.0". Cause: Agent.
+- **FR_21** — Closing without an ending Hobbs is refused. Phase 4 found **bug B-1**: the starting
+  Hobbs was taken from the aircraft's current meter at closing time, so flights had to be closed in
+  the order flown (Jordan flies 1000.0 → 1001.5, Pat flies 1001.5 → 1003.0 and closes first; Jordan's
+  true ending 1001.5 was then refused). Fixed test-first (D-111): the renter can also enter the
+  starting Hobbs, and must when an earlier flight is still open or a later one is already closed;
+  readings must fit between the neighbouring closed flights. Proven by the new out-of-order tests.
+  Cause before the fix: Agent. Now Met.
 - **FR_22** — Any logged-in user can report; it shows as an open squawk on the aircraft page and
   on the Mechanic's Squawks page. Proven.
 - **FR_23** — Every Mechanic gets an outbox email, nobody else. Not delivered. Cause: Environment.
@@ -151,10 +158,10 @@ Each note compares the spec wording with what the evidence actually shows.
   only when `runDailyJobs()` runs (same limitation as FR_18; the aircraft itself is unbookable at
   once). Cause: Environment.
 - **FR_25** — Add, edit (rate, endorsements), remove; non-admins 403. Proven.
-- **FR_26** — Charge = (ending − starting Hobbs) × rate, rounded to the cent, proven for flights
-  closed in order. With **bug B-1** the starting Hobbs of a flight closed after a later flight is
-  wrong, so the charge is not "the recorded Hobbs hours × rate" (1.5 h flown, $300 = 3.0 h
-  charged at $100/h in the probe). Cause: Agent.
+- **FR_26** — Charge = (ending − starting Hobbs) × rate, rounded to the cent. Before the B-1 fix a
+  flight closed after a later flight was charged for the other renter's hours too (1.5 h flown,
+  3.0 h = $300 charged at $100/h). After the fix each renter is charged only for their own
+  recorded hours (1.5 h = $150 each in the test). Now Met.
 - **QR_01** — Both fit criteria pass with large margins. The specification sentence says
   "CFI-approved credential", but only endorsements are CFI-approved; a pilot's own medical,
   flight-review and 90-day-landings dates count as soon as they are uploaded (D-03), because
@@ -171,16 +178,19 @@ Each note compares the spec wording with what the evidence actually shows.
   colour status labels, what/why/next error messages, confirmations, drop-downs and 30-minute
   pickers, 360 px to 1920 px without horizontal page scroll, two-column pages stacking on a phone.
 
-## Bug found in Phase 4
+## Bug found and fixed in Phase 4
 
-- **B-1 — FR_21, FR_26 (Agent).** Closing flights on one aircraft out of order rejects the
-  earlier renter's true ending Hobbs and overcharges the later renter. Reproduced with the API
-  (probe described under FR_21 above). Reported at the Phase 4 checkpoint; it is fixed only after
-  the team says `continue`, and the fix will be recorded in DECISIONS.md.
+- **B-1 — FR_21, FR_26 (cause: Agent).** Closing flights on one aircraft out of order rejected the
+  earlier renter's true ending Hobbs and overcharged the later renter. Reported at Phase 4
+  checkpoint 1; after the team typed `continue` it was fixed **test-first**: three API tests were
+  added and seen failing (Pat's starting Hobbs recorded as 1000.0; a close without a starting Hobbs
+  accepted), then `closeBooking` was fixed (optional `startingHobbs`, required when the order is
+  ambiguous; readings checked against the neighbouring closed flights) and the close form got a
+  "Starting Hobbs" field. 191/191 API and 44/44 browser tests pass. Details: DECISIONS.md D-111.
 
 ## Tests by requirement
 
-All tests listed below pass (Phase 4 clean run, 2026-12-06). No test was changed in Phase 4.
+All tests listed below pass (Phase 4, after the B-1 fix: 191 API tests). No existing test was changed in Phase 4; the three tests marked *(Phase 4, bug B-1)* are new.
 
 ### FR_01 — Log in with email and password
 
@@ -401,6 +411,8 @@ All tests listed below pass (Phase 4 clean run, 2026-12-06). No test was changed
 - `tests/airworthiness.test.js` — FR_21: closing with a valid ending Hobbs closes the booking and updates the aircraft's current Hobbs
 - `tests/airworthiness.test.js` — FR_21: an ending Hobbs equal to the current Hobbs is accepted (0.0 hours)
 - `tests/airworthiness.test.js` — FR_21: only the booking's pilot can close it (403); a booking that has not started cannot be closed (400); closing twice returns 400
+- `tests/airworthiness.test.js` — FR_21 / FR_26: two flights closed out of order: each renter enters their true Hobbs readings and is charged only for their own hours *(Phase 4, bug B-1)*
+- `tests/airworthiness.test.js` — FR_21: readings that overlap a neighbouring closed flight, or a starting Hobbs above the ending Hobbs, are refused (400); true readings are accepted *(Phase 4, bug B-1)*
 
 ### FR_22 — Report a squawk
 
@@ -437,6 +449,8 @@ All tests listed below pass (Phase 4 clean run, 2026-12-06). No test was changed
 - `tests/admin-billing.test.js` — FR_26: closing with start Hobbs 1200.0, end Hobbs 1201.5 and rate $165/hr stores a charge of $247.50
 - `tests/admin-billing.test.js` — FR_26: the charge is rounded to the nearest cent (1.3 h x $155 = $201.50)
 - `tests/admin-billing.test.js` — FR_26: the charge uses the aircraft's hourly rate at the time the booking is closed
+- `tests/airworthiness.test.js` — FR_21 / FR_26: two flights closed out of order: each renter enters their true Hobbs readings and is charged only for their own hours *(Phase 4, bug B-1)*
+- `tests/airworthiness.test.js` — FR_26: while an earlier flight on the aircraft is still open, closing a later flight without its starting Hobbs is refused (400), so nobody is charged for another renter's hours *(Phase 4, bug B-1)*
 
 ### QR_01 — Safety: regulatory compliance of bookings
 

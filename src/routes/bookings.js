@@ -93,7 +93,7 @@ export function bookingRoutes() {
     const { db, clock } = req.app.locals;
     const id = toId(req.params.id);
     if (!id) fail(404, 'That booking does not exist.');
-    res.json(closeBooking(db, clock, req.user, id, req.body?.endingHobbs));
+    res.json(closeBooking(db, clock, req.user, id, req.body?.endingHobbs, req.body?.startingHobbs)); // D-111: optional starting Hobbs
   });
   return r;
 }

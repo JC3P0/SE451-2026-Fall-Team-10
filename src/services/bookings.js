@@ -240,13 +240,23 @@ export function addCfi(db, clock, user, bookingId, cfiIdRaw) {
   return { booking, message: `${booking.cfiName} was added as CFI to your ${booking.tailNumber} booking.` };
 }
 
+/** FR_21: a Hobbs reading from JSON or a form field; NaN when blank or not a number (D-83). */
+const hobbsInput = (raw) => (typeof raw === 'number' ? raw
+  : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
+const given = (raw) => raw !== undefined && raw !== null && !(typeof raw === 'string' && raw.trim() === '');
+
 /**
- * FR_21: close a started booking with the ending Hobbs (≥ the aircraft's current Hobbs, DP8).
+ * FR_21: close a started booking with the ending Hobbs (a Hobbs meter never counts down, DP8).
  * FR_26: charge = (ending − starting Hobbs) × the hourly rate at closing, rounded to cents (D-57).
+ * Bug B-1 / D-111: flights on one aircraft may be closed out of order. The renter may also enter
+ * the starting Hobbs; it is REQUIRED when an earlier flight on the aircraft is still open or a
+ * later flight is already closed (then the aircraft's current Hobbs is not this flight's start).
+ * Otherwise the starting Hobbs is the aircraft's current Hobbs, as before. The readings must fit
+ * between the neighbouring closed flights; the aircraft's current Hobbs becomes the highest reading.
  * FR_20, FR_24: if this reaches the 100-hour limit the aircraft is grounded at once and renters
  * with future bookings are notified (once).
  */
-export function closeBooking(db, clock, user, bookingId, endingRaw) {
+export function closeBooking(db, clock, user, bookingId, endingRaw, startingRaw) {
   const now = clock.now();
   const result = db.transaction(() => {
     const nowTs = localTimestamp(now);
@@ -256,21 +266,53 @@ export function closeBooking(db, clock, user, bookingId, endingRaw) {
     if (b.status !== 'confirmed') fail(400, `This booking cannot be closed because it is ${b.status}.`);
     if (now < parseLocalDateTime(b.start_time)) fail(400, 'This booking has not started yet, so it cannot be closed.');
     const plane = db.prepare('SELECT * FROM aircraft WHERE id = ?').get(b.aircraft_id);
-    const ending = typeof endingRaw === 'number' ? endingRaw
-      : typeof endingRaw === 'string' && endingRaw.trim() !== '' ? Number(endingRaw) : NaN;
+    const current = plane.current_hobbs;
+    const ending = hobbsInput(endingRaw);
     if (!Number.isFinite(ending) || ending < 0) {
-      fail(400, `Booking not closed: enter the ending Hobbs time as a number (current Hobbs is ${plane.current_hobbs.toFixed(1)}).`);
+      fail(400, `Booking not closed: enter the ending Hobbs time as a number (current Hobbs is ${current.toFixed(1)}).`);
     }
-    if (hobbs(ending) < plane.current_hobbs) {
-      fail(400, `Booking not closed: the ending Hobbs (${ending}) cannot be less than the aircraft's current Hobbs ${plane.current_hobbs.toFixed(1)} (a Hobbs meter never counts down).`);
-    }
-    const startHobbs = plane.current_hobbs;
     const endHobbs = hobbs(ending);
+
+    // D-111: the closed flights just before and just after this one, and earlier flights still open.
+    const prev = db.prepare(`SELECT end_hobbs FROM bookings WHERE aircraft_id = ? AND status = 'closed' AND id <> ?
+                               AND start_time < ? ORDER BY start_time DESC, id DESC LIMIT 1`).get(plane.id, b.id, b.start_time);
+    const next = db.prepare(`SELECT start_hobbs FROM bookings WHERE aircraft_id = ? AND status = 'closed' AND id <> ?
+                               AND start_time > ? ORDER BY start_time, id LIMIT 1`).get(plane.id, b.id, b.start_time);
+    const earlierOpen = db.prepare(`SELECT 1 FROM bookings WHERE aircraft_id = ? AND status = 'confirmed' AND id <> ?
+                                      AND start_time < ? LIMIT 1`).get(plane.id, b.id, b.start_time);
+
+    let startHobbs;
+    if (given(startingRaw)) {
+      const starting = hobbsInput(startingRaw);
+      if (!Number.isFinite(starting) || starting < 0) fail(400, 'Booking not closed: enter the starting Hobbs time as a number.');
+      startHobbs = hobbs(starting);
+    } else if (next || earlierOpen) {
+      fail(400, `Booking not closed: ${next ? 'a later flight on this aircraft has already been closed' : 'an earlier flight on this aircraft has not been closed yet'}, so the aircraft's current Hobbs (${current.toFixed(1)}) may not be where your flight started. Enter the starting Hobbs as well as the ending Hobbs from your flight.`);
+    } else {
+      startHobbs = current;
+    }
+
+    if (!next && endHobbs < current) {
+      fail(400, `Booking not closed: the ending Hobbs (${ending}) cannot be less than the aircraft's current Hobbs ${current.toFixed(1)} (a Hobbs meter never counts down).`);
+    }
+    if (!next && !earlierOpen && startHobbs < current) {
+      fail(400, `Booking not closed: the starting Hobbs (${startHobbs}) cannot be less than the aircraft's current Hobbs ${current.toFixed(1)} (a Hobbs meter never counts down).`);
+    }
+    if (prev && startHobbs < prev.end_hobbs) {
+      fail(400, `Booking not closed: the starting Hobbs (${startHobbs}) cannot be less than ${prev.end_hobbs.toFixed(1)}, where the previous closed flight on this aircraft ended.`);
+    }
+    if (next && endHobbs > next.start_hobbs) {
+      fail(400, `Booking not closed: the ending Hobbs (${endHobbs}) cannot be more than ${next.start_hobbs.toFixed(1)}, where the next closed flight on this aircraft started.`);
+    }
+    if (endHobbs < startHobbs) {
+      fail(400, `Booking not closed: the ending Hobbs (${endHobbs}) cannot be less than the starting Hobbs (${startHobbs}).`);
+    }
+
     const hours = hobbs(endHobbs - startHobbs);
     const chargeCents = Math.round(hours * plane.hourly_rate_cents); // FR_26
     db.prepare(`UPDATE bookings SET status = 'closed', start_hobbs = ?, end_hobbs = ?, charge_cents = ?, hourly_rate_cents = ?,
                 closed_at = ? WHERE id = ?`).run(startHobbs, endHobbs, chargeCents, plane.hourly_rate_cents, nowTs, b.id);
-    db.prepare('UPDATE aircraft SET current_hobbs = ? WHERE id = ?').run(endHobbs, plane.id); // FR_21
+    db.prepare('UPDATE aircraft SET current_hobbs = ? WHERE id = ?').run(Math.max(current, endHobbs), plane.id); // FR_21, DP8
     const updated = db.prepare('SELECT * FROM aircraft WHERE id = ?').get(plane.id);
     syncAutoGrounding(db, now, updated); // FR_20, FR_24
     return { hours, chargeCents, updated };

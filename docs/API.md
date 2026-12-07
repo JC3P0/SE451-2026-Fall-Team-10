@@ -302,17 +302,24 @@ Body `{ cfiId }`. → 200 `{ booking, message }`.
 → 400 the user is not a CFI; 409 `CFI_UNAVAILABLE`; 403 not the pilot; 404.
 
 ### `POST /api/bookings/:id/close` — FR_21, FR_26, FR_20 (the booking's pilot)
-Body `{ endingHobbs }` (number).
+Body `{ endingHobbs, startingHobbs? }` (numbers, or numeric strings from a form).
 - Allowed for a `confirmed` booking that has started (`now >= start`).
-- `startHobbs` = the aircraft's current Hobbs at closing. `endingHobbs` must be a finite
-  number ≥ `startHobbs`.
-- Sets the aircraft's current Hobbs to `endingHobbs`, stores `charge_cents =
-  round((endHobbs − startHobbs) × hourly_rate_cents)` using the rate **at closing**, status `closed`.
+- `startingHobbs` is optional. When it is left out, `startHobbs` = the aircraft's current Hobbs at
+  closing (unchanged Phase 2 behaviour). It is **required** (400 otherwise) when an earlier booking
+  on the same aircraft is still open (`confirmed`) or a later booking is already `closed`, because
+  then the current Hobbs is not where this flight started (bug B-1, DECISIONS.md D-111).
+- Checks (400 with the limit in the message): `endingHobbs` a finite number ≥ 0 and ≥ the starting
+  Hobbs; when no later flight is closed, `endingHobbs` ≥ the current Hobbs (a Hobbs meter never
+  counts down, DP8); the starting Hobbs ≥ the ending Hobbs of the previous closed flight on the
+  aircraft; the ending Hobbs ≤ the starting Hobbs of the next closed flight.
+- Sets the aircraft's current Hobbs to the highest reading (max(current, `endingHobbs`)), stores
+  `charge_cents = round((endHobbs − startHobbs) × hourly_rate_cents)` using the rate **at closing**,
+  status `closed`.
 - If this reaches the 100-hour limit the aircraft becomes Grounded at once (FR_20) and FR_24
   notifications are sent (once).
 → 200 `{ booking, aircraft: { id, currentHobbs, status }, message }`.
-→ 400 missing/blank/non-numeric/negative/below-current Hobbs (message cites the current
-  Hobbs), not started, or already closed/cancelled; 403 not the pilot; 404.
+→ 400 missing/blank/non-numeric/negative/out-of-range Hobbs, missing starting Hobbs where it is
+  required, not started, or already closed/cancelled; 403 not the pilot; 404.
 
 ## Pilot credentials
 

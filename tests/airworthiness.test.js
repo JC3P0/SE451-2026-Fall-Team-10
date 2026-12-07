@@ -212,6 +212,72 @@ describe('FR_21 Ending Hobbs is required to close a booking', () => {
   });
 });
 
+// Bug B-1 (Phase 4, DECISIONS.md D-111): flights on one aircraft closed out of order.
+describe('FR_21 / FR_26 Flights on one aircraft closed out of order (bug B-1)', () => {
+  // Yesterday Jordan flew 1000.0 -> 1001.5 (09:00-10:00) and Pat flew 1001.5 -> 1003.0
+  // (11:00-12:00). Neither has closed the booking yet; the aircraft still shows 1000.0.
+  async function twoOpenFlights() {
+    const { app, db, clock } = ctx;
+    const plane = createAircraft(db, clock, { currentHobbs: 1000.0, last100HourHobbs: 950.0, hourlyRate: 100 });
+    const jordan = createRenter(db, clock, { name: 'Jordan Pilot' });
+    const pat = createRenter(db, clock, { name: 'Pat Pilot' });
+    const jordanId = insertBooking(db, clock, { aircraftId: plane.id, pilotId: jordan.id, start: slot(clock, -1, '09:00'), end: slot(clock, -1, '10:00') });
+    const patId = insertBooking(db, clock, { aircraftId: plane.id, pilotId: pat.id, start: slot(clock, -1, '11:00'), end: slot(clock, -1, '12:00') });
+    return { plane, jordanId, patId, jordanAgent: await loginAs(app, jordan), patAgent: await loginAs(app, pat) };
+  }
+
+  it('FR_21 / FR_26: two flights closed out of order: each renter enters their true Hobbs readings and is charged only for their own hours', async () => {
+    const { plane, jordanId, patId, jordanAgent, patAgent } = await twoOpenFlights();
+
+    const pat = await patAgent.post(`/api/bookings/${patId}/close`).send({ startingHobbs: 1001.5, endingHobbs: 1003.0 });
+    expect(pat.status).toBe(200);
+    expect(pat.body.booking.startHobbs).toBeCloseTo(1001.5, 1);
+    expect(pat.body.booking.endHobbs).toBeCloseTo(1003.0, 1);
+    expect(pat.body.booking.hobbsHours).toBeCloseTo(1.5, 5);
+    expect(pat.body.booking.charge).toBe(150);
+
+    const jordan = await jordanAgent.post(`/api/bookings/${jordanId}/close`).send({ startingHobbs: 1000.0, endingHobbs: 1001.5 });
+    expect(jordan.status).toBe(200);
+    expect(jordan.body.booking.startHobbs).toBeCloseTo(1000.0, 1);
+    expect(jordan.body.booking.endHobbs).toBeCloseTo(1001.5, 1);
+    expect(jordan.body.booking.hobbsHours).toBeCloseTo(1.5, 5);
+    expect(jordan.body.booking.charge).toBe(150);
+
+    // The meter shows the highest reading entered; it never counts down (DP8).
+    expect((await aircraftOf(jordanAgent, plane.id)).currentHobbs).toBeCloseTo(1003.0, 1);
+  });
+
+  it("FR_26: while an earlier flight on the aircraft is still open, closing a later flight without its starting Hobbs is refused (400), so nobody is charged for another renter's hours", async () => {
+    const { db } = ctx;
+    const { plane, patId, patAgent } = await twoOpenFlights();
+    const res = await patAgent.post(`/api/bookings/${patId}/close`).send({ endingHobbs: 1003.0 });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/starting Hobbs/i);
+    expect(bookingRow(db, patId).status).toBe('confirmed');
+    expect(db.prepare('SELECT current_hobbs FROM aircraft WHERE id = ?').get(plane.id).current_hobbs).toBe(1000.0);
+  });
+
+  it('FR_21: readings that overlap a neighbouring closed flight, or a starting Hobbs above the ending Hobbs, are refused (400); true readings are accepted', async () => {
+    const { db } = ctx;
+    const { jordanId, patId, jordanAgent, patAgent } = await twoOpenFlights();
+    expect((await patAgent.post(`/api/bookings/${patId}/close`).send({ startingHobbs: 1001.5, endingHobbs: 1003.0 })).status).toBe(200);
+
+    // Jordan's flight was before Pat's, so it must end at or before Pat's starting Hobbs (1001.5).
+    const tooLate = await jordanAgent.post(`/api/bookings/${jordanId}/close`).send({ startingHobbs: 1000.0, endingHobbs: 1002.0 });
+    expect(tooLate.status).toBe(400);
+    expect(tooLate.body.error).toMatch(/1001\.5/);
+    const backwards = await jordanAgent.post(`/api/bookings/${jordanId}/close`).send({ startingHobbs: 1001.6, endingHobbs: 1001.5 });
+    expect(backwards.status).toBe(400);
+    const blankStart = await jordanAgent.post(`/api/bookings/${jordanId}/close`).send({ startingHobbs: 'abc', endingHobbs: 1001.5 });
+    expect(blankStart.status).toBe(400);
+    expect(bookingRow(db, jordanId).status).toBe('confirmed');
+
+    const ok = await jordanAgent.post(`/api/bookings/${jordanId}/close`).send({ startingHobbs: 1000.0, endingHobbs: 1001.5 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.booking.charge).toBe(150);
+  });
+});
+
 describe('FR_22 Report a squawk', () => {
   it('FR_22: a renter can report a squawk and it appears as an open squawk on the aircraft detail', async () => {
     const { app, db, clock } = ctx;

@@ -99,22 +99,27 @@ $('#bookings-table').addEventListener('click', async (ev) => {
       showOk(res.message);
     }
   } else if (what === 'close') {
-    // FR_21: the ending Hobbs time is required; it can never be below the aircraft's current Hobbs.
+    // FR_21: the ending Hobbs time is required. D-111 (bug B-1): the starting Hobbs is optional and
+    // blank by default (the aircraft's current Hobbs is used); the API asks for it when flights on
+    // this aircraft are closed out of order.
     const { aircraft } = await api(`/aircraft/${tr.dataset.aircraftId}`);
+    const cur = Number(aircraft.currentHobbs).toFixed(1);
     area.innerHTML = `<div class="inline-form">
-      <label for="hobbs-${id}" style="margin:0">Ending Hobbs (current ${Number(aircraft.currentHobbs).toFixed(1)})</label>
-      <input id="hobbs-${id}" name="endingHobbs" type="number" step="0.1" min="${aircraft.currentHobbs}" inputmode="decimal"
-        value="${Number(aircraft.currentHobbs).toFixed(1)}">
+      <label for="start-hobbs-${id}" style="margin:0">Starting Hobbs (optional; blank = current ${cur})</label>
+      <input id="start-hobbs-${id}" name="startingHobbs" type="number" step="0.1" min="0" inputmode="decimal" value="">
+      <label for="hobbs-${id}" style="margin:0">Ending Hobbs (current ${cur})</label>
+      <input id="hobbs-${id}" name="endingHobbs" type="number" step="0.1" min="0" inputmode="decimal" value="${cur}">
       <button type="button" class="btn small pri" data-act="close-save">Close and calculate charge</button>
       <button type="button" class="btn small" data-act="dismiss">Cancel</button></div>`;
-    area.querySelector('input').focus();
+    area.querySelector('input[name="endingHobbs"]').focus();
   } else if (what === 'close-save') {
-    const value = area.querySelector('input').value.trim();
+    const value = area.querySelector('input[name="endingHobbs"]').value.trim();
+    const starting = area.querySelector('input[name="startingHobbs"]').value.trim();
     if (!value) {
       showError('Flight not closed: the ending Hobbs time is required (FR_21).', 'Read the Hobbs meter in the aircraft and enter it, e.g. 1201.5.');
       return;
     }
-    const res = await act(() => api(`/bookings/${id}/close`, { method: 'POST', body: { endingHobbs: Number(value) } }));
+    const res = await act(() => api(`/bookings/${id}/close`, { method: 'POST', body: { endingHobbs: Number(value), ...(starting ? { startingHobbs: Number(starting) } : {}) } }));
     if (res) {
       await load();
       const grounded = res.aircraft?.status === 'Grounded'
