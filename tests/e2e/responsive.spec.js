@@ -63,3 +63,19 @@ test('Spec 3.1: at 1920 px the booking page shows the schedule and the booking p
   const panel = await page.locator('#booking-panel').boundingBox();
   expect(panel.x).toBeGreaterThanOrEqual(grid.x + grid.width - 1);
 });
+
+test('Spec 3.1: CFI, Mechanic and Administrator pages have no horizontal page scroll at 360 px wide', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const pages = { cfi: ['/reviews.html', '/bookings.html'], mechanic: ['/maintenance.html', '/squawks.html'], admin: ['/users.html', '/aircraft-admin.html'] };
+  for (const [who, paths] of Object.entries(pages)) {
+    await login(page, who);
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.locator('main table').first()).toBeVisible();
+      expect(await horizontalOverflow(page), `${path} at 360 px`).toBeLessThanOrEqual(0);
+    }
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+  }
+});

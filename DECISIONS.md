@@ -340,3 +340,30 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   login page after logging out; this failed now and then (`net::ERR_ABORTED`). The test now waits
   for the login page after "Log out" before logging in again, as the FR_01 logout test already
   did. No assertion changed.
+- **D-101 — FR_14 (Endorsement Reviews).** The CFI opens the uploaded file from a link labelled
+  "Open uploaded file": `GET /api/endorsements/pending` returns the document id but not its file
+  name, and the API is not changed in Phase 3. The step-3 browser test was written expecting
+  the file name; its expected link text was changed to "Open uploaded file" before the page
+  existed (no behaviour required by the spec changed). The CFI types the certificate number for
+  every approval (FR_14 "enters a CFI certificate number"); the stored number of the CFI account
+  is not exposed by the API, so it is not pre-filled. Reject takes an optional note.
+- **D-102 — FR_05, FR_07, FR_19, Table 1 (Administrator and maintenance).** Table 1 gives
+  Maintenance only to the Mechanic, but AGENTS.md §6 and the API let Administrators record
+  inspection data and maintenance blocks. → The Maintenance page is in the Mechanic's menu; an
+  Administrator reaches it from the "Maintenance" button on Aircraft & Rates (the Administrator's
+  menu is unchanged). For an Administrator the page has **no Ground / Return to service
+  buttons** (FR_19: only a Mechanic). "Return to service" is shown only while the aircraft is
+  grounded; if an inspection is still overdue the page says it stays grounded and what to do.
+- **D-103 — FR_07 (Finding: gap).** No FR or API route lets anyone edit or delete a maintenance
+  block. → The Maintenance page adds blocks and lists the next two weeks' blocks; removing one is
+  not built. A block over a confirmed booking is refused and the message names the booking (QR_02).
+- **D-104 — FR_02, FR_25 (admin pages).** Users lists every account and creates accounts with a
+  role drop-down of exactly the four FR_02 roles (a CFI certificate number field appears for
+  CFI). No FR asks to edit or delete accounts or reset passwords, so those are not built.
+  Aircraft & Rates adds, edits and removes aircraft; on edit the tail number is read-only (it
+  identifies the aircraft) and the current Hobbs can only go up (D-72). Required endorsements are
+  check boxes. Remove asks "Yes, remove it / No, keep it"; an aircraft with future bookings is
+  refused with the reason and the next step (D-56).
+- **D-105 — FR_22 (Squawks page).** The Mechanic's Squawks page lists all open squawks, newest
+  first, with a link to the aircraft's Maintenance page (to ground it or record the repair).
+  There is still no "close squawk" (D-07).

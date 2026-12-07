@@ -1,18 +1,12 @@
 // Aircraft details and airworthiness (spec Figure 2): FR_03 status, FR_04 specifications,
 // FR_05 maintenance summary, FR_06 logbook scans (staff only), FR_22 squawks.
+import { maintenanceTable } from './maint-table.js';
 import { $, act, api, badge, esc, money, page, show, showError, showOk, startPage } from './common.js';
 
 const user = await startPage('Fleet');
 const id = new URLSearchParams(location.search).get('id');
 const staff = ['Mechanic', 'Administrator'].includes(user.role);
 
-const ITEMS = [
-  ['annual', 'Annual inspection'],
-  ['hundredHour', '100-hour inspection'],
-  ['elt', 'ELT battery'],
-  ['transponder', 'Transponder check'],
-  ['pitotStatic', 'Pitot-static / altimeter (IFR)'],
-];
 const ENDORSE = { complex: 'Complex', high_performance: 'High-performance', tailwheel: 'Tailwheel' };
 
 async function load() {
@@ -25,13 +19,6 @@ async function load() {
   }
   const m = a.maintenance;
   const s = a.specs;
-  const due = (key, it) => (key === 'hundredHour'
-    ? (it.dueHobbs == null ? 'Not recorded' : `Hobbs ${Number(it.dueHobbs).toFixed(1)}`)
-    : it.dueDate || 'Not recorded');
-  const remaining = (key, it) => (key === 'hundredHour'
-    ? (it.hoursRemaining == null ? '—' : `${Number(it.hoursRemaining).toFixed(1)} hrs`)
-    : (it.daysRemaining == null ? '—' : it.daysRemaining < 0 ? `${-it.daysRemaining} days overdue` : `${it.daysRemaining} days`));
-
   page(`
     <div class="cols">
       <section class="box col-narrow" id="aircraft-summary">
@@ -57,18 +44,7 @@ async function load() {
       <div class="stack col-main">
         <section class="box" id="maintenance-box">
           <h2>Maintenance Summary (14 CFR Part 91)</h2>
-          <div class="table-wrap">
-            <table id="maintenance-table" class="cards">
-              <thead><tr><th>Item</th><th>Regulation</th><th>Due</th><th>Remaining</th><th>Status</th></tr></thead>
-              <tbody>${ITEMS.map(([key, label]) => {
-                const it = m[key];
-                return `<tr data-item="${key === 'hundredHour' ? 'hundred_hour' : key === 'pitotStatic' ? 'pitot_static' : key}">
-                  <td data-label="Item">${label}</td><td data-label="Regulation">${esc(it.regulation.replace('14 CFR ', ''))}</td>
-                  <td data-label="Due">${esc(due(key, it))}</td><td data-label="Remaining">${esc(remaining(key, it))}</td>
-                  <td data-label="Status">${badge(it.status)}</td></tr>`;
-              }).join('')}</tbody>
-            </table>
-          </div>
+          ${maintenanceTable(m)}
           <p class="hint">The aircraft is grounded automatically when the annual inspection date passes or the 100-hour
             inspection time is reached (FR_20). ${m.updatedAt ? `Last updated by ${esc(m.updatedByName || 'staff')}, ${esc(show(m.updatedAt))}.` : ''}
             Full logbook scans: staff only (FR_06).</p>
