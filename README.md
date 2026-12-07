@@ -27,7 +27,7 @@ exact wording of the spec, 21 requirements are Met and 8 are Partial (3 because 
 ## Install
 ```bash
 git clone <this repository>
-cd SE451-2026-Fall-Team-10
+cd SE451-2026-Fall-Team-08
 npm install
 npx playwright install chromium   # only needed for npm run test:e2e
 ```
