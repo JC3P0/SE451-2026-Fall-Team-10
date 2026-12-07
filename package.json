@@ -1,0 +1,29 @@
+{
+  "name": "aero",
+  "version": "0.1.0",
+  "description": "Aero - web-based aircraft rental and scheduling system (SE 451, CSUSM, Fall 2026)",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node src/db/seed.js",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

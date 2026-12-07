@@ -1,0 +1,194 @@
+# DECISIONS.md — interpretations of the Aero specification
+
+Every assumption or interpretation made while building Aero, for the project report.
+Interpretations already fixed by the team (KIT `AGENTS.md` §6) are applied and are not
+repeated here unless the tests needed more detail. Entries marked **Finding** are places
+where the spec is unclear or contradicts itself, its mock-ups, or the owner interview.
+
+Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests).
+
+## Phase 1 (tests first)
+
+### Spec findings: unclear or contradictory
+
+- **D-01 — FR_16, Figure 1, DP5 (Finding).** The booking mock-up shows "90-day landings: 1 of 3
+  – no passengers" as a warning, but FR_16 blocks any expired currency item. DP5 / 14 CFR
+  61.57 only restricts carrying passengers, so blocking every booking is stricter than the
+  regulation. → The team's decision: FR_16 wins; expired (or missing) 90-day landings block the
+  booking with 14 CFR 61.57. (`eligibility.test.js` FR_16 "expired 90-day landings", QR_01.)
+- **D-02 — FR_14 vs Section 2.1 and Appendix A Q4/Q12 (Finding).** FR_14 says an endorsement
+  counts after "a CFI approves it and enters a CFI certificate number". Section 2.1 says the
+  Admin view can "verify endorsements" and the owner (Q4, Q12) says club owners/admins verify
+  uploads. → Only users with role CFI can approve or reject; Administrators get 403, because
+  they may not hold a CFI certificate number. (FR_14 "Renter, Mechanic or Administrator cannot approve".)
+- **D-03 — FR_15, SR3, QR_01 (Finding).** SR3 and QR_01 speak of "CFI-approved" credentials,
+  but FR_14 only requires CFI approval for *endorsements*. Nothing says who confirms a medical,
+  flight-review or 90-day-landings date. → A pilot's upload of one of these documents sets its
+  expiration date immediately (assumption AS1: pilots upload true copies); only endorsements
+  need CFI approval. The team may want to revisit this.
+- **D-04 — FR_19 and FR_14 vs Appendix A Q12 (Finding).** The owner said admins "can do
+  anything any other user can do", but FR_19 says "only a Mechanic" grounds/returns aircraft.
+  → FR_19 wins: Administrators get 403 on ground/return-to-service. Likewise only Renter
+  Pilots create bookings (FR_08 "allow a renter to book"); Mechanics and Administrators get
+  403. (FR_19 "Administrator cannot ground", FR_08 "only Renter Pilots create bookings".)
+- **D-05 — FR_06 vs Appendix A Q7 (Finding).** The owner wants renters to "easily view the
+  maintenance logs" with only ownership documents staff-only, but FR_06 makes full scanned
+  logbook pages staff-only. → FR_06 wins: Renters and CFIs see only the FR_05 summary.
+- **D-06 — FR_20 vs Figure 2 and DP2 (Finding).** FR_20 grounds automatically only for the
+  annual and 100-hour inspections, while the mock-up says "Aircraft is automatically grounded
+  when any item reaches 0 remaining" and also lists ELT (91.207), transponder (91.413) and
+  pitot-static (91.411). → Only annual and 100-hour ground the aircraft (FR_20). Other items
+  show status "Overdue" in the summary but do not ground it. (FR_05 "Due soon / Overdue".)
+- **D-07 — FR_22 (Finding: gap).** No requirement lets anyone close or clear a squawk
+  (Appendix A Q8 asks "who is allowed to clear a squawk" but no FR answers it). → Squawks are
+  stored with status Open; closing squawks is not built in v1 (AGENTS §8: no features the spec
+  does not ask for). Mechanics can list them (`GET /api/squawks`, Table 1 "Squawks" menu).
+- **D-08 — FR_09 (Finding).** "It shall not confirm a booking that overlaps a confirmed booking
+  or maintenance block … Instead, it shall offer a standby booking, which is confirmed … if the
+  confirmed booking is canceled." A standby on a maintenance block can never be confirmed by a
+  cancellation. → Standby is offered (`standbyOffered: true`) only when the conflict is with
+  confirmed bookings. Maintenance blocks and other users' holds return 409 without a standby
+  offer. (FR_09 "overlaps a maintenance block", FR_10 tests.)
+- **D-09 — FR_12 vs Section 2.1/2.2 (Finding).** The CFI view mentions "accept/decline student
+  instruction requests" and "adjusting availability", but FR_12 only says a renter can add a CFI
+  "who is available". → A CFI is available when they have no overlapping confirmed booking (as
+  CFI or as pilot). No CFI accept/decline step and no CFI availability calendar in v1.
+- **D-10 — Payment (Finding).** Section 2.1/2.6 and Appendix A Q16 call payment crucial, but no
+  FR requires it. → Not built (AGENTS §5). FR_26 only calculates and stores the charge.
+- **D-11 — Plane Owner (Finding).** Section 2.1/2.2 describe a Plane Owner user with no FR and
+  not in FR_02. → Not built (team decision, AGENTS §6). Creating a "Plane Owner" account → 400.
+- **D-12 — Appendix A Q3, Q9, Q11, Q14 (Finding: not in FRs).** Seaplane type ratings, booking
+  horizon (~1 year) and maximum length (~3 weeks), the overnight minimum charge, wet-rate fuel
+  reimbursement, weather notifications, and text-message notifications are mentioned by the
+  owner but are in no FR. → Not built and not enforced.
+- **D-13 — FR_23 (Finding: wording).** "Email the Mechanic" is singular; there can be several
+  Mechanic accounts. → Every user with role Mechanic gets the email. (FR_23 test.)
+- **D-14 — QR_02 second fit criterion and QR_03 (Finding: not testable here).** "0 double
+  bookings in the first 3 months of operation" and the 10-pilot usability test / 1-month survey
+  need real operation and real users. → Not automated. QR_03's click count is a Phase 3
+  Playwright test; the manual usability test is for the team.
+- **D-15 — AS8, Section 2.6.** An external email service is a dependency, but the project must
+  run with no external services. → Every email is written to the `outbox` table (AGENTS §5)
+  with the requirement ID, and shown on the Demo tools page.
+
+### Interpretations made to write the tests
+
+#### Dates, times and API shape
+- **D-20 — FR_07, FR_08, FR_10.** Times are **local** strings `YYYY-MM-DDTHH:MM` (no time
+  zone), stored as text so they compare correctly in SQL. Tests build times with local `Date`
+  objects, so they pass in any time zone (the team uses PST; CI may use UTC). The test clock
+  starts Monday 2027-02-01 08:00, far from DST changes.
+- **D-21 — FR_05, FR_15, FR_16, FR_20.** A due/expiration date is valid **through the end of
+  that day**; it has passed from 00:00 the next day. `daysRemaining` = due date − today in
+  calendar days.
+- **D-22 — FR_17, spec 3.1.** A booking blocked by a pilot or aircraft rule returns **422**; a
+  slot conflict returns **409**. Both use one "blocked" body: `error` (names the tail number
+  and, for 422, cites a regulation), `reasons[]` (`code`, `message`, `regulation`, `item`) listing
+  **every** failed rule, and `nextStep`. Regulation strings are `"14 CFR 61.31"` etc.; tests
+  accept a paragraph suffix (e.g. `61.31(f)` as in the mock-up). Slot conflicts have
+  `regulation: null`. See `docs/API.md`.
+- **D-23 — FR_02.** Role values are exactly `"Renter Pilot"`, `"CFI"`, `"Mechanic"`,
+  `"Administrator"`. Lower-case aliases, empty strings, arrays and unknown roles → 400.
+  Emails are unique and case-insensitive (duplicate → 409).
+- **D-24 — FR_01.** Wrong password and unknown email both return 401 with the same message
+  (no account enumeration). All other `/api` routes return 401 when not logged in; unknown
+  routes return 401 before 404, so a self-sign-up path answers 401 or 404.
+
+#### Scheduling
+- **D-30 — FR_07.** The week view is Monday 00:00 to the next Monday 00:00. The calendar shows
+  confirmed and closed bookings and maintenance blocks; cancelled bookings and standby
+  requests are not shown. `GET /api/schedule` returns every aircraft for the booking grid.
+- **D-31 — FR_08.** A start time earlier than now → 400 (start equal to now is allowed). Only
+  minutes :00 and :30 are accepted. No minimum/maximum length (D-12).
+- **D-32 — FR_09.** A standby request is stored only if the pilot is eligible at request time
+  (an ineligible pilot is blocked with 422, same as a booking). If the requested slot is free,
+  a `standby: true` request is simply confirmed. On cancellation, overlapping standby requests
+  are tried in `requested_at` order (then id); each is re-checked for eligibility,
+  airworthiness and overlap; a request that fails stays `standby` (it is skipped, not deleted).
+- **D-33 — FR_10.** A hold is created by `POST /api/holds`; it is active while `now <= expiresAt`
+  (expired when `now > expires_at`, AGENTS §5). Holds do not check pilot eligibility (the booking
+  does). A user's own hold never blocks that user, and booking the slot releases it. A user has
+  at most one active hold (a new hold releases the old one). Holds on a booked slot, a
+  maintenance block or a grounded aircraft are refused. Tests check 4:59 (held) and 5:01 (free).
+- **D-34 — FR_11.** "Future booking" = `now < start`. A booking that has started cannot be
+  cancelled (400). A renter may also withdraw their own standby request. No cancellation
+  policy (Q9) is enforced.
+- **D-35 — FR_12.** The CFI can be chosen when booking or added later. A busy CFI → 409
+  `CFI_UNAVAILABLE`, and nothing is stored. Bookings where the user is the CFI appear in that
+  CFI's "My Bookings" with `myRole: "cfi"`.
+- **D-36 — QR_02, FR_09.** A Mechanic/Admin maintenance block that overlaps a confirmed
+  booking is refused (409), because QR_02 forbids storing an overlapping booking and block.
+
+#### Eligibility
+- **D-40 — FR_16 (safety interpretation).** Date-based rules are checked against the **flight**,
+  not only today: a currency item or annual inspection that expires before the booking ends
+  blocks that booking (codes `MEDICAL`, … `ANNUAL_OVERDUE`). The 100-hour rule and manual
+  grounding use the current state (future Hobbs time is unknown). Rationale: QR_01 says never
+  confirm a booking for a pilot who lacks a current credential. (FR_16 "expires before the
+  booked flight", FR_20 "after the annual due date", QR_01 scenarios.)
+- **D-41 — FR_16.** A currency item that is not on file counts as not current and blocks
+  ("Not on file", spec 3.1 Output colours). A Pending or Rejected endorsement does not count.
+- **D-42 — FR_13.** Allowed files: extension `.pdf/.jpg/.jpeg/.png` **and** MIME type
+  `application/pdf`, `image/jpeg`, `image/png`. 10 MB = 10,485,760 bytes; exactly 10 MB is
+  accepted; larger → 400 or 413. Upload types are `certificate`, `medical`, `endorsement`
+  (FR_13) plus `flight_review` and `landings_90_day` so FR_15 dates can be supplied. Renter
+  Pilots and CFIs may upload. The owner, any CFI and Administrators can open a document; other
+  renters cannot.
+- **D-43 — FR_15.** A medical, flight-review or 90-day-landings upload must include
+  `expiresOn` (400 otherwise). A newer upload replaces the stored date. Labels: Current, Due
+  soon (≤ 30 days), Expired, Not on file.
+- **D-44 — FR_18.** "30 days before" = a reminder is sent when 0 < (expiration − today) ≤ 30
+  days and none was sent yet for that user + item + expiration date. So it goes out on day 30,
+  and a reminder missed because the job did not run is still sent once. Endorsements do not
+  expire, so they get no reminder. `runDailyJobs()` also runs on every login (AGENTS §5).
+
+#### Airworthiness and billing
+- **D-50 — FR_19.** Grounding requires a non-blank reason (shown as `statusReason`). Returning
+  to service clears only the manual grounding; an overdue annual/100-hour keeps the aircraft
+  Grounded until a Mechanic records the new inspection.
+- **D-51 — FR_20.** 100-hour limit reached when current Hobbs − last 100-hour Hobbs ≥ 100.0.
+  An aircraft with no annual date or no last-100-hour Hobbs on record is Grounded ("not
+  recorded") until a Mechanic enters them. Maintenance "Due soon" = ≤ 30 days or ≤ 10.0 hours
+  (the mock-up shows 8.4 hours as DUE SOON).
+- **D-52 — FR_05.** Mechanics (and Administrators) enter inspection dates and the last
+  100-hour Hobbs; a last-100-hour Hobbs above the current Hobbs is rejected (400). The current
+  Hobbs changes only when a flight is closed (or when an Administrator creates the aircraft).
+- **D-53 — FR_21.** Only the booking's pilot closes it, only after it has started, and only
+  once. Starting Hobbs = the aircraft's current Hobbs at closing. Ending Hobbs must be a number
+  ≥ the current Hobbs (equal is allowed: 0.0 hours).
+- **D-54 — FR_22.** Any logged-in user may report a squawk (FR_22 names renters; the menus give
+  Mechanics a Squawks page). Description must not be blank.
+- **D-55 — FR_24.** "Future booking" = confirmed or standby booking with `start > now`. Grounding
+  does not cancel bookings (the renter decides; not in any FR). Each grounding episode
+  notifies each renter once: manual grounding notifies immediately; automatic grounding is
+  notified by the close that caused it or by `runDailyJobs()`, never twice
+  (`grounding_events` table).
+- **D-56 — FR_25.** Removing an aircraft is a soft delete (bookings and charges keep their
+  history). An aircraft with a future confirmed/standby booking cannot be removed (409),
+  because FR_11 only lets renters cancel their own bookings. Required fields: tail number,
+  make/model, hourly rate (≥ 0). Tail numbers are unique, case-insensitive.
+- **D-57 — FR_26.** Charge = (ending − starting Hobbs) × the hourly rate **at closing**,
+  rounded to the nearest cent, stored as integer cents (`charge_cents`).
+
+#### Test infrastructure
+- **D-60 — AGENTS §5.** `createApp` takes an extra optional `uploadDir` so tests can use a
+  temporary folder, and exposes `app.locals.db`, `app.locals.clock` and
+  `app.locals.runDailyJobs()`.
+- **D-61 — Fixtures.** Test fixtures insert users, aircraft, credentials, bookings and blocks
+  directly into the database (so they do not depend on unimplemented routes or the demo seed).
+  This makes `src/db/schema.sql` part of the test contract. Fixtures hash passwords with bcrypt
+  cost 4 for speed; the app must use cost ≥ 10.
+- **D-62 — QR_01.** "At least one invalid booking per Part 61 and Part 91 rule in Table 2" is
+  covered by 25 scenarios (each endorsement missing/pending/rejected/wrong, each currency item
+  expired/missing/expiring before the flight, grounded, annual overdue or expiring before the
+  flight, 100-hour reached/exceeded, and combinations), each tried 3 times = 75 invalid
+  requests. 50 valid requests use 5 aircraft and 3 pilots, including edge cases (currency and
+  annual valid through the flight day, 0.1 hours left before the 100-hour inspection, a
+  pending endorsement next to an approved one).
+- **D-63 — QR_02.** The load test runs on a real HTTP port with a temporary database file and
+  100 logged-in renters. "Offered a standby booking" = HTTP 409 with `standbyOffered: true`.
+  The fit criterion says the requests arrive within 1 second; the test also asserts each round
+  of 100 parallel requests *completes* within 1 second (TEST_PLAN.md) and logs the time.
+- **D-64 — Phase 1 stubs.** Every API route, and every unknown `/api` path, returns 501 in
+  Phase 1, and `runDailyJobs()` throws, so every test is red for the right reason. Phase 2
+  replaces the catch-all with 401/404.
