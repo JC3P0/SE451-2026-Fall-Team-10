@@ -3,12 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aero</title>
+  <title>Aero - Log in</title>
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <main>
-    <h1>Aero</h1>
-    <p>Aircraft rental and scheduling. The user interface is built in Phase 3.</p>
+  <header class="topnav"><span class="brand">✈ Aero</span><span class="muted">Aircraft rental and scheduling</span></header>
+  <main class="login-wrap">
+    <div id="flash" hidden></div>
+    <div class="cols">
+      <section class="box col-main">
+        <h1>Log in</h1>
+        <!-- FR_01: log in with an email address and password. No sign-up: accounts are created by an Administrator (FR_02). -->
+        <form id="login-form" novalidate>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <div class="actions"><button type="submit" class="btn pri">Log in</button></div>
+        </form>
+        <p class="hint">No account? Accounts are created by the flight school's Administrator.</p>
+      </section>
+      <section class="box col-side" id="demo-box" hidden>
+        <h2>Demo accounts</h2>
+        <p class="muted">Local demo only. Click an account to fill in the form (password <code id="demo-password"></code>).</p>
+        <ul class="demo-list" id="demo-accounts"></ul>
+      </section>
+    </div>
   </main>
+  <script type="module" src="js/login.js"></script>
 </body>
 </html>

@@ -295,3 +295,48 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   config accepts an already installed Chromium through the optional `PW_CHROMIUM_PATH`
   environment variable. On a normal Mac, `npx playwright install chromium` once is enough
   and the variable is not needed.
+- **D-93 — FR_10, FR_16, Figure 1 (booking panel).** Tapping an open time on the Schedule grid
+  fills in the booking panel (aircraft, start, a 1-hour end, or 30 minutes if the next half hour
+  is taken), **holds the slot for 5 minutes** (countdown shown) and runs the eligibility check.
+  **Confirm Booking is enabled only when the pilot is eligible and the slot is held**, so the
+  check always runs before a booking can be confirmed (Figure 1). If the pilot is not eligible,
+  the hold is released at once and the panel shows "Booking blocked: …" with every reason, its
+  regulation and what to do next (FR_17). When the hold runs out the renter selects the time
+  again. Leaving the page releases the hold.
+- **D-94 — FR_09 (standby in the UI).** Tapping a booked time (or choosing an overlapping time in
+  the panel) shows "… is already booked …" and a **Request Standby** button, only when the API
+  offers standby (`standbyOffered`) and the pilot is eligible. A slot that another renter is
+  holding shows why ("being held by another renter until hh:mm") and no standby (D-08).
+- **D-95 — FR_07, spec 3.1 Screen format.** The day grid shows every aircraft from 06:00 to 22:00
+  in 30-minute rows; the week view shows one aircraft (chosen from a drop-down) for Monday to
+  Sunday. Other times can still be chosen with the panel's drop-downs (00:00–23:30). On a phone
+  the grid scrolls sideways inside its box ("Swipe the grid sideways…"); the page itself never
+  scrolls sideways, and the booking panel stacks below the grid. Grounded aircraft, maintenance
+  blocks and past times are shown with a text label ("Grounded", "Maintenance") and cannot be
+  selected (`aria-disabled`).
+- **D-96 — FR_13, FR_14, Figure 3 (Finding).** The upload mock-up has an "Endorsing CFI"
+  drop-down and "R. Nguyen has been notified", but no FR says a particular CFI reviews an upload
+  or is notified (FR_14: any CFI approves it; FR_23 is the only "email on upload-like" rule and
+  it is for squawks). → The form has no CFI drop-down; every CFI sees pending uploads under
+  Endorsement Reviews. No email is sent.
+- **D-97 — FR_15, Figure 3 (Finding).** Figure 3 lists "Private Pilot - ASEL, 61.103, Approved",
+  but no FR stores, approves or checks the pilot certificate (FR_16 checks endorsements and the
+  three currency items). → The status table shows the three currency items (FR_15) and the three
+  endorsements (FR_16). An uploaded certificate (FR_13) is listed under "My uploads" without a
+  status. Currency items expiring within 30 days show "Expires in N days" in amber (as in the
+  mock-up), otherwise Current / Expired / Not on file.
+- **D-98 — spec 3.1 Output (booking status colours).** Section 3.1 fixes the colours for aircraft
+  and credential status only. Booking statuses use the same three colours with a text label:
+  Confirmed and Closed green, Standby amber, Cancelled red. Maintenance items: OK green, Due soon
+  amber, Overdue / Not recorded red. An open squawk is amber ("Open").
+- **D-99 — FR_11, spec 3.1 (confirmations).** Cancelling a booking asks "Cancel this booking?"
+  inline (Yes, cancel it / No, keep it) instead of a browser dialog. Every completed action shows
+  a green confirmation (role `status`) with the API's message; every error shows what was
+  blocked and why, then "What you can do next:". "Report squawk" in My Bookings opens the
+  aircraft page, which has the squawk form (one form for FR_22). The UI's "today" is the app's
+  clock (real time + demo offset) when the Demo tools are on, otherwise the browser's clock.
+- **D-100 — test fix, `status-labels.spec.js` (not a requirement change).** The credentials test
+  logged out and at once opened the login page, while the app was itself navigating to the
+  login page after logging out; this failed now and then (`net::ERR_ABORTED`). The test now waits
+  for the login page after "Log out" before logging in again, as the FR_01 logout test already
+  did. No assertion changed.

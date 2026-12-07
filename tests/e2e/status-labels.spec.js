@@ -49,6 +49,7 @@ test('Spec 3.1 / FR_14 / FR_15: credentials show Pending in amber and Expired in
   await expectEveryBadgeHasTextAndColour(page);
 
   await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible(); // wait for the logout to finish (D-100)
   await login(page, 'sam');
   await page.locator('#menu').getByRole('link', { name: 'My Credentials' }).click();
   await expectStatusBadge(page.locator('#credentials-table tr[data-item="medical"] .badge'), 'Expired', 'bad');

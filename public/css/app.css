@@ -1,0 +1,132 @@
+/* Aero front end. Look based on the team's mock-ups (spec Figures 1-3); written for the app,
+   responsive from 360 px to 1920 px (spec 3.1 "Screen format"). */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #222; background: #f4f4f4; font-size: 15px; line-height: 1.4; }
+a { color: #0b4fa8; }
+h1 { font-size: 22px; margin: 0 0 12px; }
+h2 { font-size: 18px; margin: 0 0 10px; }
+h3 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0 0 10px; }
+
+/* ---- top navigation (spec 3.1: same bar on every screen, menu by role - Table 1) */
+.topnav { background: #fff; border-bottom: 2px solid #444; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 16px; }
+.brand { font-weight: bold; font-size: 17px; margin-right: 8px; white-space: nowrap; color: #222; text-decoration: none; }
+#menu { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#menu a { color: #222; text-decoration: none; padding: 6px 2px; border-bottom: 3px solid transparent; white-space: nowrap; }
+#menu a[aria-current="page"] { border-bottom-color: #222; font-weight: bold; }
+#menu a:hover, #menu a:focus { border-bottom-color: #888; }
+.user { margin-left: auto; display: flex; align-items: center; gap: 10px; color: #555; font-size: 14px; flex-wrap: wrap; }
+
+/* ---- page layout */
+main { padding: 16px; max-width: 1880px; margin: 0 auto; }
+.cols { display: flex; gap: 16px; align-items: flex-start; }
+.cols > * { min-width: 0; }
+.col-main { flex: 1.6; }
+.col-side { flex: 1; }
+.col-narrow { flex: 0 0 300px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.box { background: #fff; border: 1.5px solid #666; border-radius: 4px; padding: 14px; margin-bottom: 16px; }
+.stack > .box, .cols > .box, .cols > .stack { margin-bottom: 0; }
+.muted { color: #555; font-size: 13px; }
+.hint { color: #555; font-size: 12.5px; margin-top: 6px; }
+footer { text-align: center; padding: 18px 10px 28px; font-size: 13px; color: #555; }
+[hidden] { display: none !important; }
+
+/* On a phone two-column layouts stack vertically (spec 3.1). */
+@media (max-width: 760px) {
+  main { padding: 10px; }
+  .cols { flex-direction: column; align-items: stretch; }
+  .col-narrow { flex: none; }
+  .topnav { padding: 8px 10px; }
+  .user { margin-left: 0; width: 100%; justify-content: space-between; }
+}
+
+/* ---- forms (spec 3.1 Input: drop-downs and date/time pickers) */
+label, .lbl { display: block; font-size: 13px; color: #444; margin: 10px 0 4px; }
+input, select, textarea { font: inherit; font-size: 15px; border: 1.5px solid #888; border-radius: 3px; padding: 7px 8px; background: #fafafa; max-width: 100%; }
+select, input[type="date"], input[type="number"], input[type="email"], input[type="password"], input[type="text"], textarea { width: 100%; }
+input[type="file"] { width: 100%; background: #fff; }
+.row2 { display: flex; gap: 8px; }
+.row2 > * { flex: 1; min-width: 0; }
+.btn { display: inline-block; font: inherit; font-size: 14px; font-weight: bold; border: 2px solid #222; border-radius: 4px; padding: 8px 14px; background: #e8e8e8; color: #222; cursor: pointer; text-decoration: none; min-height: 40px; }
+.btn.pri { background: #333; color: #fff; }
+.btn.small { padding: 4px 10px; font-size: 13px; min-height: 32px; }
+.btn.danger { border-color: #a11; color: #a11; background: #fff; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.inline-form input, .inline-form select { width: auto; flex: 1 1 140px; }
+
+/* ---- status: text label + colour, never colour alone (spec 3.1 Output) */
+.badge { display: inline-block; border: 1.5px solid; border-radius: 10px; padding: 1px 9px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.b-ok { color: #1d6b2a; border-color: #1d6b2a; background: #e6f3e8; }
+.b-warn { color: #8a5a00; border-color: #8a5a00; background: #fbf0d9; }
+.b-bad { color: #aa1111; border-color: #aa1111; background: #f8e3e3; }
+.ok { color: #1d6b2a; }
+.bad { color: #aa1111; }
+.warn { color: #8a5a00; }
+
+/* ---- messages (spec 3.1: what, why + regulation, what next; confirmation after every action) */
+.msg, .msgok, .msginfo { border: 2px solid; padding: 9px 11px; border-radius: 4px; font-size: 14px; margin: 10px 0; }
+.msg { border-color: #aa1111; background: #f8e3e3; }
+.msgok { border-color: #1d6b2a; background: #e6f3e8; }
+.msginfo { border-color: #8a5a00; background: #fbf0d9; }
+.msg .next, .msginfo .next { display: block; margin-top: 4px; }
+#flash { position: sticky; top: 0; z-index: 5; margin: 0 0 12px; }
+
+/* ---- tables */
+.table-wrap { width: 100%; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: #fff; }
+td, th { border: 1px solid #999; padding: 6px 7px; text-align: left; vertical-align: top; }
+th { background: #eee; }
+.kv td:first-child { width: 40%; color: #444; }
+
+/* Narrow screens: data tables become stacked cards so nothing scrolls sideways. */
+@media (max-width: 760px) {
+  table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; }
+  table.cards thead { display: none; }
+  table.cards tr { border: 1px solid #999; border-radius: 4px; margin-bottom: 10px; background: #fff; }
+  table.cards td { border: none; border-bottom: 1px solid #e3e3e3; padding: 6px 8px; }
+  table.cards td::before { content: attr(data-label); display: block; font-size: 12px; color: #555; font-weight: bold; }
+}
+
+/* ---- schedule grid (Figure 1) */
+.sched-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sched-head h2 { margin: 0; }
+.sched-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sched-tools input[type="date"] { width: auto; }
+.seg .btn[aria-pressed="true"] { background: #333; color: #fff; }
+#schedule-grid { table-layout: fixed; font-size: 12px; }
+#schedule-grid th { font-size: 12px; font-weight: bold; }
+#schedule-grid th .sub { display: block; font-weight: normal; }
+#schedule-grid th.time, #schedule-grid td.time { width: 52px; color: #444; }
+#schedule-grid td.slot { height: 26px; padding: 2px 4px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#schedule-grid td.slot.open:not(.selected):hover { background: #eef4ff; outline: 2px solid #0b4fa8; outline-offset: -2px; }
+#schedule-grid td.slot.booked { background: #ccc; }
+#schedule-grid td.slot.mine { background: #cfe0f5; font-weight: bold; }
+#schedule-grid td.slot.maint, #schedule-grid td.slot.grounded {
+  background: repeating-linear-gradient(45deg, #f8e3e3, #f8e3e3 6px, #fff 6px, #fff 12px); color: #aa1111; cursor: not-allowed; }
+#schedule-grid td.slot.past { background: #f1f1f1; color: #999; cursor: not-allowed; }
+#schedule-grid td.slot.selected { background: #333; color: #fff; }
+.legend { font-size: 12px; color: #555; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sw { display: inline-block; width: 12px; height: 12px; border: 1px solid #777; vertical-align: -2px; margin-right: 4px; }
+.swipe-hint { display: none; }
+/* On a phone the grid scrolls sideways inside its box; the page itself never scrolls sideways. */
+@media (max-width: 760px) { .swipe-hint { display: block; } }
+
+#eligibility { list-style: none; padding: 0; margin: 4px 0 0; font-size: 13.5px; }
+#eligibility li { padding: 3px 0 3px 22px; position: relative; }
+#eligibility li::before { position: absolute; left: 0; font-weight: bold; }
+#eligibility li.ok::before { content: "✔"; color: #1d6b2a; }
+#eligibility li.bad::before { content: "✖"; color: #aa1111; }
+#eligibility li .st { font-weight: bold; }
+#hold-timer { font-weight: bold; }
+.hold { margin-top: 10px; font-size: 13.5px; }
+
+/* ---- login */
+.login-wrap { max-width: 880px; margin: 30px auto; }
+.demo-list { list-style: none; padding: 0; margin: 0; }
+.demo-list li { margin: 4px 0; }
+.demo-list button { width: 100%; text-align: left; font: inherit; font-size: 13.5px; border: 1px solid #999; border-radius: 4px; background: #fafafa; padding: 6px 8px; cursor: pointer; }
+.demo-list button:hover { background: #eef4ff; }
