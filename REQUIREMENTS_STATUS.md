@@ -1,59 +1,186 @@
 # REQUIREMENTS_STATUS.md
 
-Traceability from each requirement in the Aero Requirements Specification v1.0 to its tests.
+Traceability from each requirement in the Aero Requirements Specification v1.0 to its evidence,
+after the **Phase 4 final verification** (an honest check of every requirement against the exact
+spec wording, not against our own interpretation of it).
 
-**Phase 3 (user interface built):** every requirement now has its screens in `public/` (spec Section 3.1, Table 1, Figures 1–3) on top of the Phase 2 API. A requirement is marked **Met** only because all of its API tests listed below pass; the browser tests (last section) show the same behaviour through the pages. No API test was changed in Phase 3.
+## Phase 4 test run (clean state)
 
-Test runs (Phase 3 final):
-- `npm test` (vitest, API): **188 tests in 8 files, 188 passing, 0 failing.**
-- `npm run test:e2e` (Playwright, Chromium): **44 tests in 10 files, 44 passing, 0 failing** (3 runs in a row).
-History: Phase 1 = 0 / 188 API passing (501 stubs); Phase 3 step 1 = 0 / 21 browser tests passing (no pages yet).
+Run on 2026-12-06 from a clean checkout of the committed code (fresh `npm ci`, then
+`npm run seed`, `npm test`, `npm run test:e2e`). No test or application code was changed in Phase 4
+before this run.
 
-Notes on what "Met" covers:
-- Spec Section 3.1 UI rules are checked in the browser: menus by role (Table 1), status as text plus colour, error messages with what / why + regulation / what next, a confirmation after every action, 30-minute drop-downs and date pickers, no horizontal page scroll from 360 px to 1920 px, two-column pages stacking on a phone.
-- The live demo script of KIT DEMO_PLAN.md §3 runs end to end in `tests/e2e/demo-script.spec.js`, including stopping and restarting the server.
-- QR_01 and QR_02 were also verified beyond the suite: QR_02 with 8 separate processes on one database file (DECISIONS.md D-85), and with SQLite triggers that refuse to store an overlap.
-- Demo data (`npm run seed`), the Demo tools API and the Demo tools / Outbox pages are a development aid from KIT DEMO_PLAN.md, not a requirement.
+| Suite | Command | Result |
+|---|---|---|
+| API (vitest + supertest) | `npm test` | **188 tests in 8 files: 188 passed, 0 failed** |
+| Browser (Playwright, Chromium) | `npm run test:e2e` | **44 tests in 10 files: 44 passed, 0 failed** (1.2 min) |
+
+Figures printed by the tests:
+
+| Requirement | Printed by | Measured | Fit criterion |
+|---|---|---|---|
+| QR_01 invalid bookings | `qr01-safety.test.js` | **75 / 75 blocked** (25 scenarios × 3) | 100% of ≥ 50 blocked |
+| QR_01 valid bookings | `qr01-safety.test.js` | **50 / 50 accepted** | 100% of 50 accepted |
+| QR_01 grounding delay | `qr01-safety.test.js` | **blocked 3 ms** after a Mechanic grounds | ≤ 60 s |
+| QR_02 load test | `qr02-reliability.test.js` | **10 rounds: 1 confirmed + 99 offered standby every round, 0 overlaps**; round times 114, 108, 147, 100, 122, 95, 111, 90, 99, 96 ms (max 147 ms) | 1 confirmed, 99 standby, 10 rounds, 0 overlaps |
+| QR_03 click count | `e2e/qr03.spec.js` | **3 clicks** (desktop 1280×800), **3 taps** (phone 360×740) | ≤ 5 on desktop and phone |
+
+How the run was done (environment notes, not app changes): the run used Node 22.23.5 on Linux in
+the AI's sandbox. `better-sqlite3` was compiled against the local Node headers
+(`npm_config_nodedir`) because the sandbox cannot download them, and Playwright used an
+already installed Chromium through `PW_CHROMIUM_PATH` (DECISIONS.md D-92), because the Chromium
+version Playwright 1.65 wants cannot be downloaded there. On a normal Mac, `npm install` and
+`npx playwright install chromium` need neither.
+
+## How to read the status
+
+- **Met**: a passing test (or the scripted demo) proves the requirement **as written**.
+- **Partial**: part of the wording is proven; the rest is not, for the cause given.
+- **Missing**: nothing proves it.
+- **Cause** (for anything not Met): **Spec** = the requirement is unclear, incomplete,
+  contradictory or untestable as written; **Agent** = the AI did not implement it correctly;
+  **Environment** = proving it needs real email, payment, real users or months of operation.
 
 ## Summary
 
-| Req | Requirement | Status | Tests | Test file(s) | Code |
-|---|---|---|---|---|---|
-| FR_01 | Log in with email and password | Met | 8 | `tests/accounts.test.js` | `src/routes/auth.js` |
-| FR_02 | Only an Administrator creates accounts; one of four roles | Met | 18 | `tests/accounts.test.js` | `src/routes/users.js`, `src/services/users.js` |
-| FR_03 | Fleet list (tail, make/model, rate, status) | Met | 4 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
-| FR_04 | Aircraft specifications on one page | Met | 3 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
-| FR_05 | Maintenance summary for renters | Met | 5 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
-| FR_06 | Full logbook scans for Mechanics/Admins only | Met | 4 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/util/upload.js` |
-| FR_07 | Day and week calendar | Met | 5 | `tests/scheduling.test.js` | `src/services/schedule.js`, `src/routes/aircraft.js` |
-| FR_08 | Book in 30-minute increments | Met | 10 | `tests/scheduling.test.js` | `src/services/bookings.js` (`createBooking`, `parseSlot`) |
-| FR_09 | No overlapping confirmed bookings; standby | Met | 11 | `tests/scheduling.test.js` | `src/services/bookings.js` (`slotConflicts`, `cancelBooking`) |
-| FR_10 | 5-minute hold | Met | 6 | `tests/scheduling.test.js` | `src/services/bookings.js` (`createHold`), `src/routes/bookings.js` |
-| FR_11 | Cancel own future booking | Met | 5 | `tests/scheduling.test.js` | `src/services/bookings.js` (`cancelBooking`) |
-| FR_12 | Add an available CFI | Met | 7 | `tests/scheduling.test.js` | `src/services/bookings.js` (`addCfi`, `cfiBusy`), `src/routes/users.js` |
-| FR_13 | Upload PDF/JPG/PNG up to 10 MB | Met | 11 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/util/upload.js` |
-| FR_14 | Endorsement counts only after CFI approval | Met | 6 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/services/eligibility.js` |
-| FR_15 | Expiration date per currency item | Met | 6 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/services/eligibility.js` |
-| FR_16 | Block ineligible bookings | Met | 18 | `tests/eligibility.test.js` | `src/services/eligibility.js`, `src/services/bookings.js` |
-| FR_17 | Show reason and regulation when blocked | Met | 8 | `tests/eligibility.test.js` | `src/services/eligibility.js` (`blockedBody`), `src/routes/bookings.js` |
-| FR_18 | Email 30 days before currency expires | Met | 5 | `tests/eligibility.test.js` | `src/services/notify.js` (`sendCurrencyReminders`), `src/jobs/daily.js` |
-| FR_19 | Only a Mechanic grounds / returns to service | Met | 7 | `tests/airworthiness.test.js` | `src/routes/aircraft.js` (ground, return-to-service) |
-| FR_20 | Automatic grounding (annual, 100-hour) | Met | 5 | `tests/airworthiness.test.js` | `src/services/aircraft.js` (`airworthiness`), `src/services/notify.js` (`syncAutoGrounding`) |
-| FR_21 | Ending Hobbs required to close | Met | 5 | `tests/airworthiness.test.js` | `src/services/bookings.js` (`closeBooking`) |
-| FR_22 | Report a squawk | Met | 3 | `tests/airworthiness.test.js` | `src/routes/aircraft.js` (squawks) |
-| FR_23 | Email the Mechanic on a squawk | Met | 1 | `tests/airworthiness.test.js` | `src/services/notify.js` (`notifyMechanics`) |
-| FR_24 | Notify renters with future bookings when grounded | Met | 4 | `tests/airworthiness.test.js` | `src/services/notify.js` (`notifyGrounded`, `syncAutoGrounding`) |
-| FR_25 | Admin manages aircraft and rates | Met | 10 | `tests/admin-billing.test.js` | `src/routes/aircraft.js` |
-| FR_26 | Charge = Hobbs hours x rate | Met | 3 | `tests/admin-billing.test.js` | `src/services/bookings.js` (`closeBooking`) |
-| QR_01 | Safety: regulatory compliance of bookings | Met | 6 | `tests/airworthiness.test.js`, `tests/qr01-safety.test.js` | `src/services/eligibility.js`, `src/services/aircraft.js`, `src/services/bookings.js` |
-| QR_02 | Reliability: conflict-free scheduling | Met | 5 | `tests/qr02-reliability.test.js` | `src/services/bookings.js` (`BEGIN IMMEDIATE` transactions), `src/db/schema.sql` (qr02 triggers) |
-| QR_03 | Usability: fast and simple booking | Partial — click-count criterion **Met** (Playwright: 3 clicks/taps on desktop and phone, limit 5); usability test and survey are manual (D-14) | 2 (e2e) | `tests/e2e/qr03.spec.js` | `public/schedule.html`, `public/js/schedule.js` |
+| Req | Requirement (short) | Status | Cause if not Met | Evidence (tests; pages) |
+|---|---|---|---|---|
+| FR_01 | Log in with email and password | **Met** | | 8 API tests `accounts.test.js`; `login-menus.spec.js`; page `index.html` |
+| FR_02 | Only an Administrator creates accounts; exactly one of four roles | **Met** | | 18 API tests `accounts.test.js`; `staff.spec.js` FR_02; page `users.html` |
+| FR_03 | Fleet list: tail, make/model, rate, airworthiness status | **Met** | | 4 API tests `fleet.test.js`; `status-labels.spec.js`; page `fleet.html` |
+| FR_04 | Specifications on one page | **Met** | | 3 API tests `fleet.test.js`; `status-labels.spec.js` FR_05; page `aircraft.html` |
+| FR_05 | Maintenance summary for renters (annual, 100-h, ELT, transponder, pitot-static) | **Met** | | 5 API tests `fleet.test.js`; `status-labels.spec.js`, `staff.spec.js`; pages `aircraft.html`, `maintenance.html` |
+| FR_06 | Full logbook scans for Mechanics and Administrators only | **Met** | | 4 API tests `fleet.test.js`; `staff.spec.js` FR_06; demo step 2 (Pat 403) |
+| FR_07 | Bookings and maintenance blocks on a day and week calendar | **Met** | | 5 API tests `scheduling.test.js`; `booking.spec.js`, `staff.spec.js`; page `schedule.html` |
+| FR_08 | Renter books an available aircraft in 30-minute increments | **Met** | | 10 API tests `scheduling.test.js`; `booking.spec.js` |
+| FR_09 | No booking over a confirmed booking or maintenance block; standby offered, confirmed in order on cancellation | **Partial** | **Spec** | 11 API tests `scheduling.test.js`; `standby.spec.js`. Standby is offered and promoted in order for booking overlaps, but **not offered for maintenance-block overlaps**, which the wording requires (a standby behind a block can never be confirmed by a cancellation, D-08) |
+| FR_10 | Hold a selected slot for 5 minutes | **Met** | | 6 API tests `scheduling.test.js`; `booking.spec.js` (countdown); QR_02 hold race |
+| FR_11 | Renter cancels own future booking | **Met** | | 5 API tests `scheduling.test.js`; `standby.spec.js`; page `bookings.html` |
+| FR_12 | Add a CFI who is available for the same period | **Partial** | **Spec** | 7 API tests `scheduling.test.js`; `booking.spec.js`, `staff.spec.js`. "Available" is undefined: Aero treats a CFI as available when not already booked; a CFI cannot record when they actually work (spec 2.1 mentions it, no FR asks for it, D-09) |
+| FR_13 | Upload certificate / medical / endorsement as PDF, JPG, PNG ≤ 10 MB | **Met** | | 11 API tests `eligibility.test.js`; `credentials.spec.js`; page `credentials.html` |
+| FR_14 | Endorsement counts only after a CFI approves it with a certificate number | **Met** | | 6 API tests `eligibility.test.js`; `staff.spec.js`, `credentials.spec.js`; page `reviews.html`; demo step 3 |
+| FR_15 | Expiration date for medical, flight review, 90-day landings | **Met** | | 6 API tests `eligibility.test.js`; `credentials.spec.js`, `status-labels.spec.js` |
+| FR_16 | Block when an endorsement is not approved or a currency item expired | **Met** | | 18 API tests `eligibility.test.js`; QR_01 75 invalid / 50 valid; `booking.spec.js` |
+| FR_17 | Show the reason and the regulation when blocked | **Met** | | 8 API tests `eligibility.test.js`; `booking.spec.js` (61.31, 61.23) |
+| FR_18 | Email a pilot 30 days before a currency item expires | **Partial** | **Environment** (also timing, see notes) | 5 API tests `eligibility.test.js`; `demo.spec.js` (Taylor). The "email" is an outbox row, never delivered; and the job only runs on start-up, on a login and from Demo tools, so on a day with no login the reminder is late |
+| FR_19 | Only a Mechanic grounds / returns to service | **Met** | | 7 API tests `airworthiness.test.js`; `staff.spec.js` (Mechanic yes, Administrator no buttons) |
+| FR_20 | Automatic grounding when the annual passes or the 100-hour time is reached | **Met** | | 5 API tests `airworthiness.test.js`; 2 QR_01 tests; `demo.spec.js` (N77001) |
+| FR_21 | Renter must enter the ending Hobbs to close a booking | **Partial** | **Agent** | 5 API tests `airworthiness.test.js`; demo step 6. Ending Hobbs is required, but **bug B-1**: if a later flight on the same aircraft is closed first, the renter of the earlier flight cannot enter his true ending Hobbs (refused as "below current Hobbs") |
+| FR_22 | Renter reports a squawk | **Met** | | 3 API tests `airworthiness.test.js`; `demo.spec.js`, `staff.spec.js`; page `aircraft.html` |
+| FR_23 | Email the Mechanic when a squawk is reported | **Partial** | **Environment** | 1 API test `airworthiness.test.js`; `demo.spec.js`. Written to every Mechanic's outbox; no email is delivered |
+| FR_24 | Notify every renter with a future booking when the aircraft is grounded | **Partial** | **Environment** (also timing, see notes) | 4 API tests `airworthiness.test.js`; `staff.spec.js`, `demo.spec.js`. The notice is an outbox row; the renter never receives it and the app shows no in-app notice. Annual-date groundings are announced only when the daily job runs |
+| FR_25 | Administrator adds, edits, removes aircraft and hourly rates | **Met** | | 10 API tests `admin-billing.test.js`; `staff.spec.js` FR_25; page `aircraft-admin.html` |
+| FR_26 | Charge = recorded Hobbs hours × hourly rate | **Partial** | **Agent** | 3 API tests `admin-billing.test.js`; demo step 6 ($225.00). **Bug B-1**: when flights are closed out of order, the later renter is charged for the earlier renter's hours too (reproduced: 1.5 h flown, 3.0 h / $300 charged) |
+| QR_01 | Never confirm for a grounded aircraft or a pilot lacking a required, current, **CFI-approved** credential | **Partial** | **Spec** | 5 tests `qr01-safety.test.js` + 1 `airworthiness.test.js`: 75/75 invalid blocked, 50/50 valid accepted, blocked 3 ms after grounding. Both fit criteria are met, but medical, flight review and 90-day landings dates are entered by the pilot and are **not CFI-approved**; FR_14/FR_15 only require approval for endorsements (D-03) |
+| QR_02 | Never store overlapping bookings or a booking and a block | **Partial** | **Environment** | 5 tests `qr02-reliability.test.js` (load test above, 0 overlaps); SQLite triggers (D-85); `standby.spec.js`. The second fit criterion (0 double bookings in the first 3 months of operation) needs real operation |
+| QR_03 | A renter books without training or help | **Partial** | **Environment** | `e2e/qr03.spec.js`: 3 clicks desktop / 3 taps phone (≤ 5). The 10-pilot usability test (90% in under 3 minutes) and the 1-month survey (80% "easy") need real users |
 
-Requirements still not fully met: **QR_03** (Partial). Its click-count criterion (≤ 5 clicks to Confirm Booking on desktop and phone) passes in Playwright (3 on each); the 10-pilot usability test and the 1-month survey are manual (DECISIONS.md D-14). QR_02's "0 double bookings in the first 3 months of operation" also cannot be automated; its load-test criterion is covered.
+**Totals: 19 Met, 10 Partial, 0 Missing** (FR: 19 Met, 7 Partial; QR: 3 Partial).
+Causes of the 10 Partials: Spec 3 (FR_09, FR_12, QR_01), Agent 2 (FR_21, FR_26, both bug B-1),
+Environment 5 (FR_18, FR_23, FR_24, QR_02, QR_03).
+
+Compared with Phase 3, which listed every FR as Met: Phase 3 marked a requirement Met when its
+tests passed. Phase 4 asked whether those tests prove the **wording**. Seven requirements that
+Phase 3 marked Met are now Partial (FR_09, FR_12, FR_18, FR_21, FR_23, FR_24, FR_26), QR_01 and
+QR_02 are now Partial, and QR_03 stays Partial. No test failed.
+
+## Phase 4 verification notes, requirement by requirement
+
+Each note compares the spec wording with what the evidence actually shows.
+
+- **FR_01** — Login by email + password; wrong password and unknown email give the same 401; no
+  other route works without a session. Proven as written.
+- **FR_02** — Only Administrators can create or list accounts (403 for the other three roles, no
+  self-sign-up route); every role string other than the four exact ones is refused, so an
+  account has exactly one role. Proven as written.
+- **FR_03** — Tail number, make/model, hourly rate and Airworthy/Grounded for every aircraft,
+  including automatic grounding. Proven.
+- **FR_04** — Seats, useful load, usable fuel, cruise speed, avionics and required endorsements in
+  one response and on one page (`aircraft.html`). Proven.
+- **FR_05** — The renter view shows all five items with a due date or hours remaining and a text
+  label. Proven. (Spec gap noted in D-06: ELT, transponder and pitot-static show Overdue but do not
+  ground the aircraft, because FR_20 names only annual and 100-hour.)
+- **FR_06** — Renter and CFI get 403 for the list and the file, and the aircraft detail has no
+  scan links. Proven.
+- **FR_07** — Day and week views return confirmed bookings and maintenance blocks; the Schedule
+  page draws both. Proven.
+- **FR_08** — :00 / :30 only, end after start, not in the past, only Renter Pilots. Proven.
+- **FR_09** — Overlap with a confirmed booking: refused, standby offered, standby confirmed on
+  cancellation in request order (two-request order test). Overlap with a maintenance block:
+  refused but **no standby offered**. The sentence "Instead, it shall offer a standby booking"
+  applies to both cases, so the wording is not fully met. We kept this on purpose because a
+  standby behind a maintenance block can never be confirmed "if the confirmed booking is
+  canceled". Cause: Spec (see the Spec findings in DECISIONS.md).
+- **FR_10** — Hold exists at 4:59 and is gone at 5:01; the holder can book; others cannot. Proven.
+- **FR_11** — Own, future (not started) only; others' → 403. Proven.
+- **FR_12** — A CFI with an overlapping booking is refused and the list marks availability, so the
+  tests prove "not double-booked". The spec never defines "available", and Section 2.1 talks about
+  CFIs adjusting their availability, which nothing in Aero models. Cause: Spec.
+- **FR_13** — The three document types, the three file types, 10 MB exactly accepted, over 10 MB
+  and other types refused. Proven.
+- **FR_14** — Pending uploads do not count; approval requires a CFI and a certificate number;
+  Administrators cannot approve (D-02). Proven.
+- **FR_15** — Each item stores and shows an expiration date. Proven.
+- **FR_16** — Every endorsement type × (missing, pending, rejected) and every currency item ×
+  (expired, missing, expiring before the flight) blocks; QR_01 adds 75 invalid and 50 valid
+  requests. Proven as written. (Finding D-01: blocking on 90-day landings is stricter than 14 CFR
+  61.57, which only limits carrying passengers.)
+- **FR_17** — Every block shows what (tail number), why (the rule and its regulation) and what
+  next; slot conflicts have no regulation, which is correct (none applies). Proven.
+- **FR_18** — The reminder is produced exactly on day 30, once per item and expiration date.
+  But (1) it is written to the `outbox` table, not emailed (AS8 email service not available), and
+  (2) `runDailyJobs()` only runs on server start, on a login and from Demo tools (AGENTS.md §5,
+  no timers). A login session lasts until the browser is closed, so on a day when nobody logs in
+  the reminder goes out late (a missed reminder is still sent later, D-44). Cause: Environment
+  for (1); (2) is a design limitation recorded as finding D-110 and is not changed in Phase 4.
+- **FR_19** — Mechanic can; Renter, CFI and Administrator get 403; the Administrator's page has no
+  buttons. Proven.
+- **FR_20** — Annual passing and 100.0 hours reached both ground the aircraft at the moment the
+  data is read, with no human action. Proven.
+- **FR_21** — Closing without an ending Hobbs is refused. But the starting Hobbs is taken from
+  the aircraft's current meter at closing time, so flights must be closed in the order they were
+  flown. **Bug B-1** (found in Phase 4 by a probe, not by a test): Jordan flies 1000.0 → 1001.5,
+  Pat flies 1001.5 → 1003.0 and closes first; Pat's close is accepted, and Jordan's true ending
+  1001.5 is then refused as "below the current Hobbs 1003.0". Cause: Agent.
+- **FR_22** — Any logged-in user can report; it shows as an open squawk on the aircraft page and
+  on the Mechanic's Squawks page. Proven.
+- **FR_23** — Every Mechanic gets an outbox email, nobody else. Not delivered. Cause: Environment.
+- **FR_24** — Manual grounding, annual-date grounding and 100-hour grounding each notify every
+  renter with a future booking exactly once; past-only renters are not notified. The notice is
+  an outbox row only (no delivery, no in-app message), and an annual-date grounding is announced
+  only when `runDailyJobs()` runs (same limitation as FR_18; the aircraft itself is unbookable at
+  once). Cause: Environment.
+- **FR_25** — Add, edit (rate, endorsements), remove; non-admins 403. Proven.
+- **FR_26** — Charge = (ending − starting Hobbs) × rate, rounded to the cent, proven for flights
+  closed in order. With **bug B-1** the starting Hobbs of a flight closed after a later flight is
+  wrong, so the charge is not "the recorded Hobbs hours × rate" (1.5 h flown, $300 = 3.0 h
+  charged at $100/h in the probe). Cause: Agent.
+- **QR_01** — Both fit criteria pass with large margins. The specification sentence says
+  "CFI-approved credential", but only endorsements are CFI-approved; a pilot's own medical,
+  flight-review and 90-day-landings dates count as soon as they are uploaded (D-03), because
+  FR_14 and FR_15 do not ask for approval. Cause: Spec (QR_01 and FR_14/FR_15 disagree). The
+  "acceptance testing" is automated (`qr01-safety.test.js`), not run by acceptance testers.
+- **QR_02** — First fit criterion proven (10 × 100 concurrent requests, 0 overlaps, all well
+  under 1 s), plus partly overlapping times, standby acceptance, holds, and database triggers.
+  Second criterion (3 months of operation) cannot be shown before operation. Cause: Environment.
+- **QR_03** — Click/tap criterion proven (3 ≤ 5). The 10-pilot timed usability test and the
+  1-month survey need real renter pilots. Cause: Environment. (Also Spec: the click count does not
+  say what counts as a click, D-91, and the owner said the target fits experienced users, not
+  first-time bookers, Appendix A Q15.)
+- **Spec Section 3.1 (UI rules, no FR number)** — checked in the browser: Table 1 menus, text +
+  colour status labels, what/why/next error messages, confirmations, drop-downs and 30-minute
+  pickers, 360 px to 1920 px without horizontal page scroll, two-column pages stacking on a phone.
+
+## Bug found in Phase 4
+
+- **B-1 — FR_21, FR_26 (Agent).** Closing flights on one aircraft out of order rejects the
+  earlier renter's true ending Hobbs and overcharges the later renter. Reproduced with the API
+  (probe described under FR_21 above). Reported at the Phase 4 checkpoint; it is fixed only after
+  the team says `continue`, and the fix will be recorded in DECISIONS.md.
 
 ## Tests by requirement
 
-All tests listed below pass (Phase 2 final run).
+All tests listed below pass (Phase 4 clean run, 2026-12-06). No test was changed in Phase 4.
 
 ### FR_01 — Log in with email and password
 
@@ -337,7 +464,7 @@ All tests listed below pass (Phase 2 final run).
 
 ## Browser tests (Playwright, Phase 3)
 
-All pass (`npm run test:e2e`). The `desktop` project (1280×800) runs every test; the `phone` project (360×740, touch) runs the QR_03 click count.
+All 44 pass (`npm run test:e2e`, Phase 4 clean run). The `desktop` project (1280×800) runs every test; the `phone` project (360×740, touch) runs the QR_03 click count.
 
 | Requirement(s) | Test file — test |
 |---|---|
