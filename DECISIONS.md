@@ -271,3 +271,27 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   only API route besides login that needs no session (login page "Demo accounts", not in
   production). Seeded N55555 is grounded with no future bookings, so no FR_24 email is in the
   seed outbox; the outbox starts empty.
+
+## Phase 3 (user interface)
+
+- **D-90 — Playwright set-up (TEST_PLAN.md "Browser tests").** `npm run test:e2e` starts the app
+  with `tests/e2e/start-server.js` on port 3100 (`E2E_PORT` to change it) with a **temporary**
+  database and upload folder, so `data/aero.db` is never touched. To allow this, `src/server.js`
+  reads two optional environment variables, `AERO_DB_PATH` and `AERO_UPLOAD_DIR` (defaults
+  unchanged: `data/aero.db`, `data/uploads`). No API behaviour changed. Every browser test
+  first logs in as the admin through the API and calls `POST /api/demo/reset`, so each test
+  starts from the DEMO_PLAN.md seed. The tests run one at a time (one shared database). Seed
+  dates are relative to today, so tests that book use **tomorrow**, which has the seeded
+  bookings and the N24680 maintenance block, whatever time of day the tests run.
+- **D-91 — QR_03 click count (Finding: the fit criterion does not say what counts).** Counting
+  starts on the first page shown after login ("a logged-in renter") and stops when the
+  **Confirm Booking** button is visible and enabled. Each click or tap = 1; choosing from a
+  native drop-down = 2 (open + choose); scrolling and typing are not counted (the path needs no
+  typing). The measured path goes to **tomorrow** (one "Next day" click), which is the
+  worst case: a booking for later today needs one click less. Measured at 1280×800 (mouse)
+  and 360×740 (touch), the two viewports in TEST_PLAN.md.
+- **D-92 — Playwright browser download.** Where `npx playwright install chromium` cannot
+  download its browser (it failed in the AI's sandbox: the download host is blocked), the
+  config accepts an already installed Chromium through the optional `PW_CHROMIUM_PATH`
+  environment variable. On a normal Mac, `npx playwright install chromium` once is enough
+  and the variable is not needed.

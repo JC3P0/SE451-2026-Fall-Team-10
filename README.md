@@ -53,6 +53,16 @@ time-based rules (holds, expirations, inspections) are tested by moving the cloc
 load test starts the app on a real port with a temporary database file and fires 100 parallel
 booking requests, 10 times.
 
+## Browser tests (Playwright, Phase 3)
+```bash
+npx playwright install chromium   # once: downloads Playwright's Chromium
+npm run test:e2e                  # starts the app on port 3100 with a temporary seeded database
+npx playwright show-report        # HTML report of the last run
+```
+The tests never touch `data/aero.db`: `tests/e2e/start-server.js` creates a temporary database
+(DECISIONS.md D-90) and every test reloads the demo seed first. The QR_03 test prints the
+measured click counts for the desktop (1280×800) and phone (360×740) viewports.
+
 ## Demo logins
 Created by `npm run seed` (and by the first `npm start`). All use the password `password123`
 (local demo only):

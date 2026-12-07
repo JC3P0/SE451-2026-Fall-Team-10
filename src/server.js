@@ -5,8 +5,10 @@ import { DEFAULT_DB_PATH, DEFAULT_UPLOAD_DIR, seedDemoData } from './db/seed.js'
 import { getDemoOffsetMs } from './routes/demo.js';
 
 // Entry point for `npm start` (AGENTS.md §4, §5).
-const dbPath = DEFAULT_DB_PATH;
-const uploadDir = DEFAULT_UPLOAD_DIR;
+// AERO_DB_PATH / AERO_UPLOAD_DIR let the Playwright browser tests run the app on a temporary
+// seeded database (tests/e2e/start-server.js, DECISIONS.md D-90). Defaults: data/aero.db, data/uploads.
+const dbPath = process.env.AERO_DB_PATH || DEFAULT_DB_PATH;
+const uploadDir = process.env.AERO_UPLOAD_DIR || DEFAULT_UPLOAD_DIR;
 const port = Number(process.env.PORT) || 3000;
 const demo = process.env.NODE_ENV !== 'production';
 
