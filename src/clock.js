@@ -11,10 +11,11 @@ export const systemClock = {
 /**
  * Real time plus a demo offset in milliseconds (DEMO_PLAN.md §1, "Jump ahead").
  * `getOffsetMs` is called on every read so the offset can live in the database.
- * Phase 2/3 wires this to the `settings` table (key 'demo_offset_ms').
+ * src/server.js wires this to the `settings` table (key 'demo_offset_ms').
  */
 export function createOffsetClock(getOffsetMs = () => 0) {
   return {
+    usesDemoOffset: true, // lets the Demo tools change the offset
     now() {
       return new Date(systemClock.now().getTime() + Number(getOffsetMs() || 0));
     },

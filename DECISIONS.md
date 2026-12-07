@@ -262,3 +262,12 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   transactions were also checked outside the test suite with 8 separate processes (separate
   SQLite connections, one database file) sending 200 requests for one slot, 3 times: exactly 1
   confirmed each time.
+- **D-86 — Demo tools and seed (DEMO_PLAN.md, not a requirement).** The seed is built relative to
+  the clock's "today". `npm start` seeds when `data/aero.db` does not exist **or has no users**
+  (e.g. an empty file). The running app uses real time + `settings.demo_offset_ms` (ignored when
+  `NODE_ENV=production`); jumps add 1 hour / 24 hours / 30 × 24 hours. Reset demo data runs
+  on the live server (empties every table and `data/uploads`, reseeds at real time, runs the
+  daily jobs) and logs the caller out because user ids change. `GET /api/demo/accounts` is the
+  only API route besides login that needs no session (login page "Demo accounts", not in
+  production). Seeded N55555 is grounded with no future bookings, so no FR_24 email is in the
+  seed outbox; the outbox starts empty.

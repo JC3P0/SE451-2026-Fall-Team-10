@@ -2,9 +2,15 @@
 
 Traceability from each requirement in the Aero Requirements Specification v1.0 to its tests.
 
-**Phase 1 (tests first):** every test below exists and FAILS on purpose, because no feature is implemented yet (all API routes return HTTP 501). Status is therefore **Not implemented** for every requirement. A requirement may be marked Met only when its tests pass (or the Phase 3 end-to-end demo proves it).
+**Phase 2 (back end built):** the server and database are implemented and every Phase 1 test passes; no test was changed. A requirement is marked **Met** only because all of its tests listed below pass. QR_03 has no automated test yet (Phase 3).
 
-Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.**
+Test run (`npm test`, Phase 2 final): **188 tests in 8 files, 188 passing, 0 failing.**
+History: Phase 1 = 0 / 188 passing (all routes were 501 stubs).
+
+Notes on what "Met" covers in Phase 2:
+- The requirements are met by the JSON API (`/api/...`). The HTML pages of spec Section 3.1 / Table 1 / Figures 1–3 are Phase 3.
+- QR_01 and QR_02 were also verified beyond the suite: QR_02 with 8 separate processes on one database file (DECISIONS.md D-85), and with SQLite triggers that refuse to store an overlap.
+- Demo data (`npm run seed`) and the Demo tools API (`/api/demo/...`) are a development aid from KIT DEMO_PLAN.md, not a requirement.
 
 ## Summary
 
@@ -40,9 +46,11 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 | QR_02 | Reliability: conflict-free scheduling | Met | 5 | `tests/qr02-reliability.test.js` | `src/services/bookings.js` (`BEGIN IMMEDIATE` transactions), `src/db/schema.sql` (qr02 triggers) |
 | QR_03 | Usability: fast and simple booking | Not implemented — **no automated test yet** (Phase 3 Playwright + manual) | 0 | — | — |
 
-Requirements without an automated test: **QR_03** only. Its click-count criterion (≤ 5 clicks to Confirm Booking on desktop and phone) is a Phase 3 Playwright test (TEST_PLAN.md); the 10-pilot usability test and the 1-month survey are manual (DECISIONS.md D-14). QR_02's "0 double bookings in the first 3 months of operation" also cannot be automated; its load-test criterion is covered.
+Requirements still not met: **QR_03** only (no automated test yet). Its click-count criterion (≤ 5 clicks to Confirm Booking on desktop and phone) is a Phase 3 Playwright test (TEST_PLAN.md); the 10-pilot usability test and the 1-month survey are manual (DECISIONS.md D-14). QR_02's "0 double bookings in the first 3 months of operation" also cannot be automated; its load-test criterion is covered.
 
 ## Tests by requirement
+
+All tests listed below pass (Phase 2 final run).
 
 ### FR_01 — Log in with email and password
 

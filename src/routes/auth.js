@@ -56,6 +56,8 @@ export function authRoutes() {
  */
 export function requireLogin(req, res, next) {
   if (req.method === 'POST' && req.path === '/auth/login') return next();
+  // Demo tools: the login page's demo-account list (not mounted in production).
+  if (req.method === 'GET' && req.path === '/demo/accounts' && process.env.NODE_ENV !== 'production') return next();
   const id = req.session?.userId;
   const user = id ? findUserById(req.app.locals.db, id) : null;
   if (!user) return next(new HttpError(401, 'You are not logged in. Log in with your email address and password.'));
