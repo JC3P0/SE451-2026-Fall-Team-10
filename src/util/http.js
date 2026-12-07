@@ -52,6 +52,14 @@ export function errorHandler(err, req, res, next) {
     res.status(400).json({ error: `Upload failed: ${err.message}.` });
     return;
   }
+  // QR_02: a database trigger refused an overlapping booking/block (should never be reached,
+  // because the transactions check first; reported as a conflict, not a server error).
+  if (typeof err.message === 'string' && err.message.startsWith('QR_02:')) {
+    res.status(409).json({ error: 'That time slot is no longer free on this aircraft. Choose another time or aircraft.', blocked: true, standbyOffered: false,
+      reasons: [{ code: 'OVERLAP', item: null, message: 'The slot overlaps a confirmed booking or a maintenance block.', regulation: null }],
+      nextStep: 'Choose another time or aircraft.' });
+    return;
+  }
   if (err.type === 'entity.parse.failed') {
     res.status(400).json({ error: 'The request body is not valid JSON.' });
     return;

@@ -254,3 +254,11 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   or date, the regulation where there is one, and what the user can do next (spec 3.1). The
   FR_24 email says the booking was kept, not cancelled. `GET /api/squawks` leaves out squawks
   of removed aircraft.
+- **D-85 — QR_02 (defence in depth).** Besides the `BEGIN IMMEDIATE` transactions (which make
+  the QR_02 tests pass), `schema.sql` adds three SQLite triggers that refuse to store an
+  overlapping confirmed/closed booking, a standby promoted onto an overlap, or a maintenance
+  block over a booking ("The system shall never store …"). If a trigger ever fires, the API
+  answers 409 instead of 500. Test fixtures never insert overlaps, so no test changed. The
+  transactions were also checked outside the test suite with 8 separate processes (separate
+  SQLite connections, one database file) sending 200 requests for one slot, 3 times: exactly 1
+  confirmed each time.

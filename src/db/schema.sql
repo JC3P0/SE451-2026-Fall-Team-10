@@ -203,3 +203,34 @@ CREATE TABLE IF NOT EXISTS settings (
   key    TEXT PRIMARY KEY,
   value  TEXT
 );
+
+-- QR_02 (defence in depth, Phase 2, D-85): the database itself refuses to store two overlapping
+-- confirmed/closed bookings, or a booking and a maintenance block that overlap, on the same
+-- aircraft. The application already prevents this inside BEGIN IMMEDIATE transactions; these
+-- triggers make it impossible even for code paths that forget to check.
+CREATE TRIGGER IF NOT EXISTS qr02_booking_insert BEFORE INSERT ON bookings
+WHEN NEW.status IN ('confirmed', 'closed') AND (
+  EXISTS (SELECT 1 FROM bookings b WHERE b.aircraft_id = NEW.aircraft_id AND b.status IN ('confirmed', 'closed')
+            AND b.start_time < NEW.end_time AND b.end_time > NEW.start_time)
+  OR EXISTS (SELECT 1 FROM maintenance_blocks m WHERE m.aircraft_id = NEW.aircraft_id
+            AND m.start_time < NEW.end_time AND m.end_time > NEW.start_time))
+BEGIN
+  SELECT RAISE(ABORT, 'QR_02: overlapping booking or maintenance block');
+END;
+
+CREATE TRIGGER IF NOT EXISTS qr02_booking_update BEFORE UPDATE OF status, start_time, end_time, aircraft_id ON bookings
+WHEN NEW.status IN ('confirmed', 'closed') AND (
+  EXISTS (SELECT 1 FROM bookings b WHERE b.aircraft_id = NEW.aircraft_id AND b.id <> NEW.id
+            AND b.status IN ('confirmed', 'closed') AND b.start_time < NEW.end_time AND b.end_time > NEW.start_time)
+  OR (OLD.status NOT IN ('confirmed', 'closed') AND EXISTS (SELECT 1 FROM maintenance_blocks m
+            WHERE m.aircraft_id = NEW.aircraft_id AND m.start_time < NEW.end_time AND m.end_time > NEW.start_time)))
+BEGIN
+  SELECT RAISE(ABORT, 'QR_02: overlapping booking or maintenance block');
+END;
+
+CREATE TRIGGER IF NOT EXISTS qr02_block_insert BEFORE INSERT ON maintenance_blocks
+WHEN EXISTS (SELECT 1 FROM bookings b WHERE b.aircraft_id = NEW.aircraft_id AND b.status IN ('confirmed', 'closed')
+               AND b.start_time < NEW.end_time AND b.end_time > NEW.start_time)
+BEGIN
+  SELECT RAISE(ABORT, 'QR_02: overlapping booking or maintenance block');
+END;
