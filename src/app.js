@@ -1,6 +1,5 @@
 import express from 'express';
 import session from 'express-session';
-import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +13,7 @@ import { bookingRoutes } from './routes/bookings.js';
 import { credentialRoutes } from './routes/credentials.js';
 import { demoRoutes } from './routes/demo.js';
 import { errorHandler } from './util/http.js';
+import { SqliteSessionStore, sessionSecret } from './session-store.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -44,7 +44,9 @@ export function createApp({
   app.use(
     session({
       name: 'aero.sid',
-      secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
+      // Sessions live in the SQLite database, so a restart does not log users out (D-107).
+      store: new SqliteSessionStore(db, clock),
+      secret: sessionSecret(db),
       resave: false,
       saveUninitialized: false,
       cookie: { httpOnly: true, sameSite: 'lax' },

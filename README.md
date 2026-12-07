@@ -4,9 +4,9 @@ Aero is a web-based aircraft rental and scheduling system for flight schools, bu
 SE 451 Software Requirements and Design (CSUSM, Fall 2026) from the team's Aero Requirements
 Specification v1.0 (FR_01–FR_26, QR_01–QR_03).
 
-**Status: Phase 2 (back end).** The server, database and JSON API are implemented and all 188
-API tests pass (FR_01–FR_26, QR_01, QR_02). The HTML pages are Phase 3, so for now the app is
-used through the API (`docs/API.md`). See `REQUIREMENTS_STATUS.md` and `DECISIONS.md`.
+**Status: Phase 3 (user interface).** The JSON API (Phase 2, 188 API tests) now has a plain
+HTML/CSS/JavaScript front end in `public/` (no build step), checked by 44 Playwright browser
+tests, including the whole live demo script. See `REQUIREMENTS_STATUS.md` and `DECISIONS.md`.
 
 ## Requirements
 - Node.js 20 or newer (`node -v`)
@@ -26,10 +26,27 @@ npm install
 | `npm test` | run all API tests (vitest + supertest) |
 | `npm run test:e2e` | run Playwright browser tests (Phase 3) |
 
+## Using the app
+`npm start`, then open http://localhost:3000 and click one of the **Demo accounts** on the login
+page (password `password123`). The top menu depends on the role (spec Table 1):
+
+| Role | Pages |
+|---|---|
+| Renter Pilot | Fleet, Aircraft details, Schedule (day/week calendar + booking panel with eligibility check, 5-minute hold, standby, CFI), My Bookings (cancel, add CFI, close with ending Hobbs, charge), My Credentials (status, upload) |
+| CFI | Fleet, Schedule (view), My Bookings (incl. bookings they were added to), Endorsement Reviews (approve with certificate number / reject) |
+| Mechanic | Fleet, Maintenance (inspection data, ground / return to service, maintenance blocks, logbook scans), Squawks |
+| Administrator | Fleet, Schedule (view), Users (create accounts), Aircraft & Rates (add / edit / remove; links to Maintenance for blocks) |
+
+Every page has **Demo tools** and **Outbox** links in its footer (not in production): jump the
+simulated date (+1 hour / +1 day / +30 days), run the daily jobs, reset the demo data, and read every
+email the app "sent". Logins are kept in the database, so restarting the server does not log
+anyone out.
+
 ## Project layout
 ```
 src/app.js           createApp({ dbPath, clock, uploadDir }) -> Express app
 src/server.js        entry point for npm start (port 3000)
+src/session-store.js SQLite store for login sessions (survive a restart)
 src/clock.js         the only place that reads the system time
 src/db/schema.sql    SQLite schema; src/db/index.js opens the database
 src/routes/          API routes (auth, users, aircraft, bookings, credentials, demo)
@@ -37,9 +54,11 @@ src/services/        rules: aircraft status, eligibility, bookings, schedule, no
 src/util/            local time helpers, HTTP errors, upload rules
 src/db/seed.js       demo seed data (npm run seed; also used by npm start and Demo tools)
 src/jobs/daily.js    runDailyJobs(): currency reminders, grounding notices
-public/              HTML/CSS/JS front end (Phase 3)
+public/              HTML pages; public/js/ one module per page + common.js; public/css/app.css
 tests/               API tests, one file per feature group; tests/helpers/ has the fake
                      clock, time helpers and fixtures
+tests/e2e/           Playwright browser tests (npm run test:e2e); start-server.js runs the
+                     app on a temporary seeded database
 docs/API.md          the API contract the tests are written against
 DECISIONS.md         every interpretation of the spec
 REQUIREMENTS_STATUS.md  requirement -> tests -> status
@@ -61,7 +80,12 @@ npx playwright show-report        # HTML report of the last run
 ```
 The tests never touch `data/aero.db`: `tests/e2e/start-server.js` creates a temporary database
 (DECISIONS.md D-90) and every test reloads the demo seed first. The QR_03 test prints the
-measured click counts for the desktop (1280×800) and phone (360×740) viewports.
+measured click counts for the desktop (1280×800) and phone (360×740) viewports (3 and 3; the
+limit is 5). `tests/e2e/demo-script.spec.js` runs the live demo script of the demo plan, including
+stopping and restarting the server.
+
+If Playwright's own browser cannot be downloaded, point it at an installed Chromium:
+`PW_CHROMIUM_PATH=/path/to/chrome npm run test:e2e` (DECISIONS.md D-92).
 
 ## Demo logins
 Created by `npm run seed` (and by the first `npm start`). All use the password `password123`
@@ -88,4 +112,4 @@ When `NODE_ENV` is not `production`: `GET /api/demo/clock`, `POST /api/demo/cloc
 jobs), `POST /api/demo/run-daily-jobs`, `GET /api/demo/outbox` (every email the app "sent"),
 `POST /api/demo/reset` (same as `npm run seed`) and `GET /api/demo/accounts` (no login
 needed, for the login page). The simulated offset is stored in the database, so it survives a
-restart; `npm run seed` and reset set it back to real time. The Demo tools page is Phase 3.
+restart; `npm run seed` and reset set it back to real time. The Demo tools and Outbox pages are `public/demo.html` and `public/outbox.html`.

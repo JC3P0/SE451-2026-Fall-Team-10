@@ -2,15 +2,18 @@
 
 Traceability from each requirement in the Aero Requirements Specification v1.0 to its tests.
 
-**Phase 2 (back end built):** the server and database are implemented and every Phase 1 test passes; no test was changed. A requirement is marked **Met** only because all of its tests listed below pass. Phase 3 (in progress) adds the HTML pages and Playwright browser tests (`npm run test:e2e`); QR_03's click count is now automated.
+**Phase 3 (user interface built):** every requirement now has its screens in `public/` (spec Section 3.1, Table 1, Figures 1–3) on top of the Phase 2 API. A requirement is marked **Met** only because all of its API tests listed below pass; the browser tests (last section) show the same behaviour through the pages. No API test was changed in Phase 3.
 
-Test run (`npm test`, Phase 2 final): **188 tests in 8 files, 188 passing, 0 failing.**
-History: Phase 1 = 0 / 188 passing (all routes were 501 stubs).
+Test runs (Phase 3 final):
+- `npm test` (vitest, API): **188 tests in 8 files, 188 passing, 0 failing.**
+- `npm run test:e2e` (Playwright, Chromium): **44 tests in 10 files, 44 passing, 0 failing** (3 runs in a row).
+History: Phase 1 = 0 / 188 API passing (501 stubs); Phase 3 step 1 = 0 / 21 browser tests passing (no pages yet).
 
-Notes on what "Met" covers in Phase 2:
-- The requirements are met by the JSON API (`/api/...`). The HTML pages of spec Section 3.1 / Table 1 / Figures 1–3 are Phase 3.
+Notes on what "Met" covers:
+- Spec Section 3.1 UI rules are checked in the browser: menus by role (Table 1), status as text plus colour, error messages with what / why + regulation / what next, a confirmation after every action, 30-minute drop-downs and date pickers, no horizontal page scroll from 360 px to 1920 px, two-column pages stacking on a phone.
+- The live demo script of KIT DEMO_PLAN.md §3 runs end to end in `tests/e2e/demo-script.spec.js`, including stopping and restarting the server.
 - QR_01 and QR_02 were also verified beyond the suite: QR_02 with 8 separate processes on one database file (DECISIONS.md D-85), and with SQLite triggers that refuse to store an overlap.
-- Demo data (`npm run seed`) and the Demo tools API (`/api/demo/...`) are a development aid from KIT DEMO_PLAN.md, not a requirement.
+- Demo data (`npm run seed`), the Demo tools API and the Demo tools / Outbox pages are a development aid from KIT DEMO_PLAN.md, not a requirement.
 
 ## Summary
 
@@ -330,3 +333,46 @@ All tests listed below pass (Phase 2 final run).
 - `tests/e2e/qr03.spec.js` [desktop 1280x800] — QR_03: a logged-in renter reaches the Confirm Booking button in 5 or fewer clicks/taps (measured: 3)
 - `tests/e2e/qr03.spec.js` [phone 360x740] — QR_03: a logged-in renter reaches the Confirm Booking button in 5 or fewer clicks/taps (measured: 3)
 - Manual (not automated, D-14): 10-pilot usability test in under 3 minutes; 1-month survey.
+
+
+## Browser tests (Playwright, Phase 3)
+
+All pass (`npm run test:e2e`). The `desktop` project (1280×800) runs every test; the `phone` project (360×740, touch) runs the QR_03 click count.
+
+| Requirement(s) | Test file — test |
+|---|---|
+| FR_01, Table 1 | `login-menus.spec.js` — Table 1: Renter Pilot / CFI / Mechanic / Administrator logs in and the menu is exactly as in Table 1 (4 tests) |
+| FR_01 | `login-menus.spec.js` — the login page lists the demo accounts and a click fills in the login form |
+| FR_01 | `login-menus.spec.js` — a wrong password shows what failed and what to do next |
+| FR_01 | `login-menus.spec.js` — a page opened without logging in sends the user to the login page; Log out ends the session |
+| FR_02 | `staff.spec.js` — an Administrator creates a Renter Pilot (exactly four roles to choose from); the new user can log in |
+| FR_03, 3.1 | `status-labels.spec.js` — the fleet list shows Airworthy in green and Grounded in red, as text and colour |
+| FR_04, FR_05, 3.1 | `status-labels.spec.js` — the aircraft details page labels every maintenance item with text and colour |
+| FR_05 | `staff.spec.js` — a Mechanic records inspection due dates and the last 100-hour Hobbs with pickers |
+| FR_06 | `staff.spec.js` — logbook scans are listed and uploaded on the Maintenance page; renters do not see them |
+| FR_07, FR_08, FR_10, FR_12, FR_16 | `booking.spec.js` — full booking flow: pick a slot, eligibility check, 5-minute hold, add a CFI, confirm |
+| FR_07, FR_09 | `staff.spec.js` — a Mechanic adds a maintenance block (30-minute pickers) and renters cannot select it |
+| FR_09, QR_01 | `booking.spec.js` — a grounded aircraft and a maintenance block cannot be selected on the schedule |
+| FR_09, FR_10, FR_11, QR_02 | `standby.spec.js` — two renters at once: Pat books, Jordan takes standby, Pat cancels and Jordan is confirmed automatically |
+| FR_12 | `staff.spec.js` — a CFI sees the bookings a renter added them to under My Bookings |
+| FR_13, FR_14 | `credentials.spec.js` — a pilot uploads an endorsement; it shows Pending CFI review and does not count yet |
+| FR_13 | `credentials.spec.js` — a file over 10 MB or of the wrong type is refused with the reason and what to do next |
+| FR_15 | `credentials.spec.js` — uploading a medical with an expiration date updates the expiration shown |
+| FR_14, FR_15, 3.1 | `status-labels.spec.js` — credentials show Pending in amber and Expired in red, as text and colour |
+| FR_14, FR_16 | `staff.spec.js` — a CFI approves a pending endorsement with a certificate number; then the renter can book |
+| FR_14 | `staff.spec.js` — a CFI can reject an upload with a note |
+| FR_16, FR_17 | `booking.spec.js` — a blocked booking shows what, why with the regulation (14 CFR 61.31), and what to do next |
+| FR_16, FR_17 | `booking.spec.js` — an expired medical blocks every aircraft with 14 CFR 61.23 and a next step |
+| FR_18 | `demo.spec.js` — +1 day sends Taylor's 30-day flight review reminder, shown in the Outbox |
+| FR_19, FR_24, QR_01 | `staff.spec.js` — a Mechanic grounds an aircraft (renters notified, it cannot be booked) and returns it to service |
+| FR_19 | `staff.spec.js` — an Administrator can add maintenance blocks but has no Ground / Return to service controls |
+| FR_20, FR_24 | `demo.spec.js` — after +3 days N77001's annual has passed, it is grounded and Pat is notified |
+| FR_22, FR_23 | `demo.spec.js` — a squawk reported by a renter appears in the Outbox as an email to the mechanic |
+| FR_22, FR_23 | `staff.spec.js` — the Squawks page lists every open squawk across the fleet |
+| FR_25 | `staff.spec.js` — an Administrator adds, edits (rate, endorsements) and removes an aircraft |
+| FR_21, FR_26 and all of the above | `demo-script.spec.js` — DEMO_PLAN §3 steps 1–4 and 6 end to end (Jordan closes his past flight: 1.5 h × $150 = $225.00) |
+| Persistence | `demo-script.spec.js` — DEMO_PLAN §3 step 5: bookings (and the login) are still there after the server is stopped and started again |
+| QR_03 | `qr03.spec.js` — Confirm Booking reached in 3 clicks/taps on desktop and 3 on phone (limit 5) |
+| 3.1 Screen format | `responsive.spec.js` — no horizontal page scroll at 360 px and 1920 px (renter pages; CFI, Mechanic and Admin pages at 360 px); two-column pages stack at 360 px and sit side by side at 1920 px (5 tests) |
+| Table 1 | `staff.spec.js` — pages outside a role's menu explain that they are not available |
+| Demo tools | `demo.spec.js` — footer links and simulated date; Run daily jobs now and Reset demo data |

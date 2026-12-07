@@ -377,3 +377,24 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   out, so the page returns to the login page with the confirmation. The Outbox lists every
   stored email newest first (time, to, requirement, subject, body) with a Requirement filter
   (FR_18, FR_23, FR_24).
+- **D-107 — DEMO_PLAN.md §3 step 5 (found by the demo walkthrough).** Step 5 says: stop the server,
+  `npm start` again, *refresh*: the bookings are still there. The bookings were saved, but the
+  sessions were in memory with a random secret, so after a restart a refresh showed the login
+  page. → Sessions are now stored in the SQLite database (`src/session-store.js`, a small
+  `express-session` store, as AGENTS.md §3 allows) and the cookie secret is generated once and
+  kept in the database (`SESSION_SECRET` still overrides it). The store creates its own two
+  tables (`sessions`, `session_secret`), so `schema.sql` and the test fixtures are unchanged; no
+  API response changed and all 188 API tests pass. A login lasts 365 days of app time, so a
+  Demo tools jump (+30 days) does not log anyone out. Reset demo data still logs out the user who
+  pressed it; other open sessions keep their user id (the seed recreates the same accounts with
+  the same ids).
+- **D-108 — DEMO_PLAN.md §3 walkthrough result.** Every step was run in the browser with two
+  browser contexts (`tests/e2e/demo-script.spec.js`): 1 login and roles, 2 fleet and details
+  (Pat gets 403 for the scan file, the Mechanic opens it), 3 eligibility (Riley blocked 14 CFR
+  61.31 → CFI approves → Riley books; Sam blocked 14 CFR 61.23), 4 hold timer, standby and
+  automatic confirmation, adding Casey as CFI, 5 restart (needed D-107), 6 closing Jordan's past
+  flight (1.5 h × $150 = $225.00), squawk email, grounding N12345 with the FR_24 notice to Pat,
+  +1 day FR_18 reminder to Taylor, +1 day twice more → N77001 grounded and Pat notified. Steps 1–4
+  and 6 worked without changes; only step 5 needed a fix. Step 7 (run `npm test` in a
+  terminal) is not a UI step. Two new browser tests were stabilised while being written (they
+  read drop-down options before the page had finished loading); no earlier test changed.
