@@ -12,10 +12,10 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 |---|---|---|---|---|---|
 | FR_01 | Log in with email and password | Met | 8 | `tests/accounts.test.js` | `src/routes/auth.js` |
 | FR_02 | Only an Administrator creates accounts; one of four roles | Met | 18 | `tests/accounts.test.js` | `src/routes/users.js`, `src/services/users.js` |
-| FR_03 | Fleet list (tail, make/model, rate, status) | Not implemented | 4 | `tests/fleet.test.js` | — |
-| FR_04 | Aircraft specifications on one page | Not implemented | 3 | `tests/fleet.test.js` | — |
-| FR_05 | Maintenance summary for renters | Not implemented | 5 | `tests/fleet.test.js` | — |
-| FR_06 | Full logbook scans for Mechanics/Admins only | Not implemented | 4 | `tests/fleet.test.js` | — |
+| FR_03 | Fleet list (tail, make/model, rate, status) | Met | 4 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
+| FR_04 | Aircraft specifications on one page | Met | 3 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
+| FR_05 | Maintenance summary for renters | Met | 5 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/services/aircraft.js` |
+| FR_06 | Full logbook scans for Mechanics/Admins only | Met | 4 | `tests/fleet.test.js` | `src/routes/aircraft.js`, `src/util/upload.js` |
 | FR_07 | Day and week calendar | Not implemented | 5 | `tests/scheduling.test.js` | — |
 | FR_08 | Book in 30-minute increments | Not implemented | 10 | `tests/scheduling.test.js` | — |
 | FR_09 | No overlapping confirmed bookings; standby | Not implemented | 11 | `tests/scheduling.test.js` | — |
@@ -34,7 +34,7 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 | FR_22 | Report a squawk | Not implemented | 3 | `tests/airworthiness.test.js` | — |
 | FR_23 | Email the Mechanic on a squawk | Not implemented | 1 | `tests/airworthiness.test.js` | — |
 | FR_24 | Notify renters with future bookings when grounded | Not implemented | 4 | `tests/airworthiness.test.js` | — |
-| FR_25 | Admin manages aircraft and rates | Not implemented | 10 | `tests/admin-billing.test.js` | — |
+| FR_25 | Admin manages aircraft and rates | Partial (8/10; 2 tests need booking, Group 4) | 10 | `tests/admin-billing.test.js` | `src/routes/aircraft.js` |
 | FR_26 | Charge = Hobbs hours x rate | Not implemented | 3 | `tests/admin-billing.test.js` | — |
 | QR_01 | Safety: regulatory compliance of bookings | Not implemented | 6 | `tests/airworthiness.test.js`, `tests/qr01-safety.test.js` | — |
 | QR_02 | Reliability: conflict-free scheduling | Not implemented | 5 | `tests/qr02-reliability.test.js` | — |

@@ -192,3 +192,19 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
 - **D-64 — Phase 1 stubs.** Every API route, and every unknown `/api` path, returns 501 in
   Phase 1, and `runDailyJobs()` throws, so every test is red for the right reason. Phase 2
   replaces the catch-all with 401/404.
+
+## Phase 2 (build)
+
+- **D-70 — FR_05.** When a maintenance item (annual, ELT, transponder, pitot-static, last
+  100-hour Hobbs) has not been recorded, its summary fields are `null` (API.md) and its
+  `status` is `"Not recorded"`, so the page can still show a text label (spec 3.1 Output).
+  A missing annual or 100-hour record also grounds the aircraft (D-51).
+- **D-71 — FR_25.** Tail numbers are trimmed and stored in upper case (`n12345` → `N12345`),
+  matching the case-insensitive uniqueness rule (D-56). A removed (soft-deleted) aircraft
+  keeps its tail number, so re-adding the same tail returns 409; the message says it belongs
+  to a removed aircraft.
+- **D-72 — FR_25, DP8.** An Administrator may correct `currentHobbs` with `PUT /api/aircraft/:id`,
+  but never to a lower value (a Hobbs meter never counts down, DP8) → 400. Admin edits to
+  inspection fields are recorded as a maintenance update (who/when), like the Mechanic's.
+- **D-73 — FR_25.** "Future booking" for the remove check = a confirmed or standby booking
+  whose end is after now, so a flight in progress also prevents removal.
