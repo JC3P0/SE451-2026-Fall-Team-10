@@ -5,6 +5,7 @@ import { airworthiness, findAircraft, hobbs } from './aircraft.js';
 
 const HOLD_MINUTES = 5; // FR_10
 import { blockedBody, checkEligibility } from './eligibility.js';
+import { syncAutoGrounding } from './notify.js';
 
 const BOOKING_SELECT = `
   SELECT b.*, a.tail_number, p.name AS pilot_name, c.name AS cfi_name
@@ -237,6 +238,51 @@ export function addCfi(db, clock, user, bookingId, cfiIdRaw) {
   }).immediate();
   const booking = toBooking(getBookingRow(db, bookingId), user.id);
   return { booking, message: `${booking.cfiName} was added as CFI to your ${booking.tailNumber} booking.` };
+}
+
+/**
+ * FR_21: close a started booking with the ending Hobbs (≥ the aircraft's current Hobbs, DP8).
+ * FR_26: charge = (ending − starting Hobbs) × the hourly rate at closing, rounded to cents (D-57).
+ * FR_20, FR_24: if this reaches the 100-hour limit the aircraft is grounded at once and renters
+ * with future bookings are notified (once).
+ */
+export function closeBooking(db, clock, user, bookingId, endingRaw) {
+  const now = clock.now();
+  const result = db.transaction(() => {
+    const nowTs = localTimestamp(now);
+    const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(bookingId);
+    if (!b) fail(404, 'That booking does not exist.');
+    if (b.pilot_id !== user.id) fail(403, 'Only the pilot of this booking can close it.');
+    if (b.status !== 'confirmed') fail(400, `This booking cannot be closed because it is ${b.status}.`);
+    if (now < parseLocalDateTime(b.start_time)) fail(400, 'This booking has not started yet, so it cannot be closed.');
+    const plane = db.prepare('SELECT * FROM aircraft WHERE id = ?').get(b.aircraft_id);
+    const ending = typeof endingRaw === 'number' ? endingRaw
+      : typeof endingRaw === 'string' && endingRaw.trim() !== '' ? Number(endingRaw) : NaN;
+    if (!Number.isFinite(ending) || ending < 0) {
+      fail(400, `Booking not closed: enter the ending Hobbs time as a number (current Hobbs is ${plane.current_hobbs.toFixed(1)}).`);
+    }
+    if (hobbs(ending) < plane.current_hobbs) {
+      fail(400, `Booking not closed: the ending Hobbs (${ending}) cannot be less than the aircraft's current Hobbs ${plane.current_hobbs.toFixed(1)} (a Hobbs meter never counts down).`);
+    }
+    const startHobbs = plane.current_hobbs;
+    const endHobbs = hobbs(ending);
+    const hours = hobbs(endHobbs - startHobbs);
+    const chargeCents = Math.round(hours * plane.hourly_rate_cents); // FR_26
+    db.prepare(`UPDATE bookings SET status = 'closed', start_hobbs = ?, end_hobbs = ?, charge_cents = ?, hourly_rate_cents = ?,
+                closed_at = ? WHERE id = ?`).run(startHobbs, endHobbs, chargeCents, plane.hourly_rate_cents, nowTs, b.id);
+    db.prepare('UPDATE aircraft SET current_hobbs = ? WHERE id = ?').run(endHobbs, plane.id); // FR_21
+    const updated = db.prepare('SELECT * FROM aircraft WHERE id = ?').get(plane.id);
+    syncAutoGrounding(db, now, updated); // FR_20, FR_24
+    return { hours, chargeCents, updated };
+  }).immediate();
+  const booking = toBooking(getBookingRow(db, bookingId), user.id);
+  const { status } = airworthiness(result.updated, now);
+  return {
+    booking,
+    aircraft: { id: result.updated.id, currentHobbs: result.updated.current_hobbs, status },
+    message: `Booking closed: ${result.hours.toFixed(1)} Hobbs hours × $${(result.updated.hourly_rate_cents / 100).toFixed(2)}/hr = $${(result.chargeCents / 100).toFixed(2)}.`
+      + (status === 'Grounded' ? ` ${result.updated.tail_number} is now grounded: an inspection is due.` : ''),
+  };
 }
 
 export function createBooking(db, clock, user, body) {

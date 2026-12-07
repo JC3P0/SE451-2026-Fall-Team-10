@@ -236,3 +236,21 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   end after start, and it cannot start in the past. A block may overlap another block.
   Standby requests that overlap a new block are kept; they can only be promoted if the block
   is gone (they never are confirmed on top of a block).
+- **D-81 — FR_19, FR_24.** Grounding an aircraft that a Mechanic has already grounded only
+  updates the reason; renters are not emailed again (same grounding episode). Each manual
+  grounding is recorded in `grounding_events` (cause `manual`), ended by return to service.
+- **D-82 — FR_20, FR_24.** Automatic grounding episodes (`annual`, `hundred_hour`) are kept in
+  step whenever the aircraft changes: after a flight is closed, after maintenance data or an
+  aircraft is edited, and by `runDailyJobs()`. A new episode notifies renters with future
+  bookings once; an episode ends when the inspection is recorded. A missing annual or
+  100-hour record counts as an episode too (D-51), so an aircraft added without inspection
+  data notifies anyone who somehow has a booking on it. `runDailyJobs()` returns
+  `groundingNotices` = number of renter emails sent.
+- **D-83 — FR_21, FR_26.** `endingHobbs` may be a JSON number or a numeric string (from an HTML
+  form); blank, non-numeric and negative values → 400. Hobbs hours are rounded to hundredths
+  before multiplying by the rate, so floating-point noise (1234.7 − 1233.4) never changes the
+  charge; the charge is then rounded to the nearest cent.
+- **D-84 — FR_23, FR_24, FR_18.** Email texts: each names the aircraft or credential, the reason
+  or date, the regulation where there is one, and what the user can do next (spec 3.1). The
+  FR_24 email says the booking was kept, not cancelled. `GET /api/squawks` leaves out squawks
+  of removed aircraft.

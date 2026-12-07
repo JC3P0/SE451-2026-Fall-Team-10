@@ -3,11 +3,10 @@ import { fail, requireRole } from '../util/http.js';
 import { parseLocalDateTime, localDateTime } from '../util/time.js';
 import { checkEligibility } from '../services/eligibility.js';
 import {
-  addCfi, aircraftFromBody, cancelBooking, createBooking, createHold, getBookingRow, listBookings, toBooking,
+  addCfi, aircraftFromBody, cancelBooking, closeBooking, createBooking, createHold, getBookingRow, listBookings, toBooking,
 } from '../services/bookings.js';
 import { localTimestamp } from '../util/time.js';
 import { toId } from '../util/http.js';
-import { notImplemented } from './notImplemented.js';
 
 // Scheduling: holds, bookings, standby, cancel, CFI, close with Hobbs and charge.
 export function bookingRoutes() {
@@ -89,6 +88,12 @@ export function bookingRoutes() {
     if (!id) fail(404, 'That booking does not exist.');
     res.json(addCfi(db, clock, req.user, id, req.body?.cfiId));
   });
-  r.post('/bookings/:id/close', notImplemented('FR_20, FR_21, FR_26'));
+  // FR_21, FR_26, FR_20: close your started booking with the ending Hobbs.
+  r.post('/bookings/:id/close', (req, res) => {
+    const { db, clock } = req.app.locals;
+    const id = toId(req.params.id);
+    if (!id) fail(404, 'That booking does not exist.');
+    res.json(closeBooking(db, clock, req.user, id, req.body?.endingHobbs));
+  });
   return r;
 }

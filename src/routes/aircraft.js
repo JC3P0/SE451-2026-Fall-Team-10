@@ -6,7 +6,7 @@ import { singleFile, checkFile, storeFile } from '../util/upload.js';
 import {
   ENDORSEMENT_TYPES, findAircraft, toDetail, toListItem, hobbs,
 } from '../services/aircraft.js';
-import { notImplemented } from './notImplemented.js';
+import { notifyGrounded, notifyMechanics, syncAutoGrounding } from '../services/notify.js';
 import { aircraftCalendar, calendarRange, toBlock } from '../services/schedule.js';
 import { parseSlot, throwBlocked } from '../services/bookings.js';
 
@@ -77,6 +77,19 @@ function aircraftColumns(body, allowed) {
     cols[MAINTENANCE_FIELDS[key]] = v;
   }
   return cols;
+}
+
+// FR_22: Squawk objects (docs/API.md).
+function SQUAWK(db, where, params) {
+  return db
+    .prepare(`SELECT s.*, a.tail_number, u.name AS reporter FROM squawks s
+                JOIN aircraft a ON a.id = s.aircraft_id JOIN users u ON u.id = s.reported_by
+              ${where} ORDER BY s.reported_at DESC, s.id DESC`)
+    .all(...params)
+    .map((s) => ({
+      id: s.id, aircraftId: s.aircraft_id, tailNumber: s.tail_number, description: s.description, status: s.status,
+      reportedById: s.reported_by, reportedByName: s.reporter, reportedAt: s.reported_at,
+    }));
 }
 
 const ALL_FIELDS = ['tailNumber', 'makeModel', 'hourlyRate', 'seats', 'usefulLoadLb', 'usableFuelGal',
@@ -171,6 +184,7 @@ export function aircraftRoutes() {
       cols.maintenance_updated_at = localTimestamp(clock.now());
     }
     updateColumns(db, row.id, cols);
+    syncAutoGrounding(db, clock.now(), findAircraft(db, row.id)); // FR_20, FR_24
     const updated = findAircraft(db, row.id);
     res.json({ aircraft: toDetail(db, updated, clock.now()), message: `${updated.tail_number} was updated.` });
   });
@@ -202,12 +216,55 @@ export function aircraftRoutes() {
     cols.maintenance_updated_by = req.user.id;
     cols.maintenance_updated_at = localTimestamp(clock.now());
     updateColumns(db, row.id, cols);
+    syncAutoGrounding(db, clock.now(), findAircraft(db, row.id)); // FR_20, FR_24
     const updated = findAircraft(db, row.id);
     res.json({ aircraft: toDetail(db, updated, clock.now()), message: `Maintenance data for ${updated.tail_number} was saved.` });
   });
 
-  r.post('/aircraft/:id/ground', notImplemented('FR_19, FR_24'));
-  r.post('/aircraft/:id/return-to-service', notImplemented('FR_19'));
+  // FR_19: only a Mechanic grounds an aircraft (D-04). FR_24: renters with future bookings
+  // are notified; their bookings are kept (D-55).
+  r.post('/aircraft/:id/ground', requireRole('Mechanic'), (req, res) => {
+    const { db, clock } = req.app.locals;
+    const row = loadAircraft(req);
+    const reason = req.body?.reason;
+    if (typeof reason !== 'string' || !reason.trim()) fail(400, 'Aircraft not grounded: enter the reason (for example the squawk).');
+    const now = clock.now();
+    const stamp = localTimestamp(now);
+    const notified = db.transaction(() => {
+      const wasGrounded = row.grounded === 1;
+      db.prepare('UPDATE aircraft SET grounded = 1, grounded_reason = ?, grounded_at = ?, grounded_by = ? WHERE id = ?')
+        .run(reason.trim(), stamp, req.user.id, row.id);
+      if (wasGrounded) return 0; // same grounding episode: renters were already told
+      db.prepare("INSERT INTO grounding_events (aircraft_id, cause, started_at, notified_at) VALUES (?, 'manual', ?, ?)")
+        .run(row.id, stamp, stamp);
+      return notifyGrounded(db, now, findAircraft(db, row.id), `${reason.trim()} (grounded by mechanic ${req.user.name}).`);
+    }).immediate();
+    const aircraft = toDetail(db, findAircraft(db, row.id), now);
+    res.json({
+      aircraft, notified,
+      message: `${row.tail_number} is grounded. ${notified} renter(s) with future bookings were notified.`,
+    });
+  });
+
+  // FR_19: only a Mechanic returns an aircraft to service. This clears the manual grounding
+  // only; an overdue inspection keeps it grounded (FR_20, D-50).
+  r.post('/aircraft/:id/return-to-service', requireRole('Mechanic'), (req, res) => {
+    const { db, clock } = req.app.locals;
+    const row = loadAircraft(req);
+    const now = clock.now();
+    const stamp = localTimestamp(now);
+    db.transaction(() => {
+      db.prepare('UPDATE aircraft SET grounded = 0, grounded_reason = NULL, grounded_at = NULL, grounded_by = NULL WHERE id = ?').run(row.id);
+      db.prepare("UPDATE grounding_events SET ended_at = ? WHERE aircraft_id = ? AND cause = 'manual' AND ended_at IS NULL").run(stamp, row.id);
+    }).immediate();
+    const aircraft = toDetail(db, findAircraft(db, row.id), now);
+    res.json({
+      aircraft,
+      message: aircraft.status === 'Airworthy'
+        ? `${row.tail_number} was returned to service and is airworthy.`
+        : `The manual grounding of ${row.tail_number} was cleared, but it is still grounded: ${aircraft.statusReason}`,
+    });
+  });
 
   // FR_06: full scanned logbook pages are for Mechanics and Administrators only.
   r.get('/aircraft/:id/logbook', requireRole(...STAFF), (req, res) => {
@@ -308,7 +365,27 @@ export function aircraftRoutes() {
     res.status(201).json({ block, message: `Maintenance block saved for ${row.tail_number} from ${start.replace('T', ' ')} to ${end.replace('T', ' ')}.` });
   });
 
-  r.post('/aircraft/:id/squawks', notImplemented('FR_22, FR_23'));
-  r.get('/squawks', notImplemented('FR_22'));
+  // FR_22: any logged-in user reports a squawk (D-54). FR_23: every Mechanic is emailed.
+  r.post('/aircraft/:id/squawks', (req, res) => {
+    const { db, clock } = req.app.locals;
+    const row = loadAircraft(req);
+    const description = req.body?.description;
+    if (typeof description !== 'string' || !description.trim()) fail(400, 'Squawk not saved: describe the problem.');
+    const now = clock.now();
+    const id = db.transaction(() => {
+      const sid = Number(db
+        .prepare('INSERT INTO squawks (aircraft_id, reported_by, description, status, reported_at) VALUES (?, ?, ?, ?, ?)')
+        .run(row.id, req.user.id, description.trim(), 'Open', localTimestamp(now)).lastInsertRowid);
+      notifyMechanics(db, now, row, db.prepare('SELECT * FROM squawks WHERE id = ?').get(sid), req.user.name);
+      return sid;
+    }).immediate();
+    const squawk = SQUAWK(db, 'WHERE s.id = ?', [id])[0];
+    res.status(201).json({ squawk, message: `Squawk reported on ${row.tail_number}. The mechanics have been emailed.` });
+  });
+
+  // FR_22: open squawks across the fleet (Mechanic, Administrator; Table 1 "Squawks").
+  r.get('/squawks', requireRole(...STAFF), (req, res) => {
+    res.json({ squawks: SQUAWK(req.app.locals.db, "WHERE s.status = 'Open' AND a.removed_at IS NULL", []) });
+  });
   return r;
 }
