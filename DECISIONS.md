@@ -208,3 +208,16 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
   inspection fields are recorded as a maintenance update (who/when), like the Mechanic's.
 - **D-73 — FR_25.** "Future booking" for the remove check = a confirmed or standby booking
   whose end is after now, so a flight in progress also prevents removal.
+- **D-74 — FR_26 (schema).** `bookings` gets one new nullable column, `hourly_rate_cents`, to
+  store the rate used when the booking is closed (API.md returns `hourlyRate` = "rate used",
+  and the rate can change later, D-57). It is added to `schema.sql`, and `src/db/index.js`
+  adds it with `ALTER TABLE` to a database created before it. Test fixtures are unaffected.
+- **D-75 — FR_16, FR_17 (build order).** The Group 3 tests for eligibility book through
+  `POST /api/bookings`, so the whole create-booking path (input checks, eligibility, CFI and
+  slot conflicts, standby, one `BEGIN IMMEDIATE` transaction) was built in Group 3. Group 4
+  adds holds, calendars, cancellation with standby promotion and CFI changes.
+- **D-76 — FR_16, FR_17.** A blocked booking's `error` lists the message of every failed rule
+  (each one names the aircraft or credential and ends with its regulation), so the single
+  sentence shown to the user is complete. `nextStep` combines one step per kind of failure.
+  An eligibility `check` for a currency item reports its credentials-page `status` (Current,
+  Due soon, Expired, Not on file) and `ok: false` also when it expires before the flight ends.

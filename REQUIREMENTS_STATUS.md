@@ -22,11 +22,11 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 | FR_10 | 5-minute hold | Not implemented | 6 | `tests/scheduling.test.js` | — |
 | FR_11 | Cancel own future booking | Not implemented | 5 | `tests/scheduling.test.js` | — |
 | FR_12 | Add an available CFI | Not implemented | 7 | `tests/scheduling.test.js` | — |
-| FR_13 | Upload PDF/JPG/PNG up to 10 MB | Not implemented | 11 | `tests/eligibility.test.js` | — |
-| FR_14 | Endorsement counts only after CFI approval | Not implemented | 6 | `tests/eligibility.test.js` | — |
-| FR_15 | Expiration date per currency item | Not implemented | 6 | `tests/eligibility.test.js` | — |
-| FR_16 | Block ineligible bookings | Not implemented | 18 | `tests/eligibility.test.js` | — |
-| FR_17 | Show reason and regulation when blocked | Not implemented | 8 | `tests/eligibility.test.js` | — |
+| FR_13 | Upload PDF/JPG/PNG up to 10 MB | Met | 11 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/util/upload.js` |
+| FR_14 | Endorsement counts only after CFI approval | Met | 6 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/services/eligibility.js` |
+| FR_15 | Expiration date per currency item | Met | 6 | `tests/eligibility.test.js` | `src/routes/credentials.js`, `src/services/eligibility.js` |
+| FR_16 | Block ineligible bookings | Met | 18 | `tests/eligibility.test.js` | `src/services/eligibility.js`, `src/services/bookings.js` |
+| FR_17 | Show reason and regulation when blocked | Met | 8 | `tests/eligibility.test.js` | `src/services/eligibility.js` (`blockedBody`), `src/routes/bookings.js` |
 | FR_18 | Email 30 days before currency expires | Not implemented | 5 | `tests/eligibility.test.js` | — |
 | FR_19 | Only a Mechanic grounds / returns to service | Not implemented | 7 | `tests/airworthiness.test.js` | — |
 | FR_20 | Automatic grounding (annual, 100-hour) | Not implemented | 5 | `tests/airworthiness.test.js` | — |
@@ -34,7 +34,7 @@ Test run (`npm test`, Phase 1): **188 tests in 8 files, 0 passing, 188 failing.*
 | FR_22 | Report a squawk | Not implemented | 3 | `tests/airworthiness.test.js` | — |
 | FR_23 | Email the Mechanic on a squawk | Not implemented | 1 | `tests/airworthiness.test.js` | — |
 | FR_24 | Notify renters with future bookings when grounded | Not implemented | 4 | `tests/airworthiness.test.js` | — |
-| FR_25 | Admin manages aircraft and rates | Partial (8/10; 2 tests need booking, Group 4) | 10 | `tests/admin-billing.test.js` | `src/routes/aircraft.js` |
+| FR_25 | Admin manages aircraft and rates | Met | 10 | `tests/admin-billing.test.js` | `src/routes/aircraft.js` |
 | FR_26 | Charge = Hobbs hours x rate | Not implemented | 3 | `tests/admin-billing.test.js` | — |
 | QR_01 | Safety: regulatory compliance of bookings | Not implemented | 6 | `tests/airworthiness.test.js`, `tests/qr01-safety.test.js` | — |
 | QR_02 | Reliability: conflict-free scheduling | Not implemented | 5 | `tests/qr02-reliability.test.js` | — |

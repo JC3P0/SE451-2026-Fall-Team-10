@@ -20,5 +20,8 @@ export function openDatabase(dbPath) {
     db.pragma('busy_timeout = 5000');
   }
   db.exec(readFileSync(SCHEMA_PATH, 'utf8'));
+  // Phase 2 column added to an existing table (D-74): add it to databases created before it.
+  const cols = db.prepare('PRAGMA table_info(bookings)').all().map((c) => c.name);
+  if (!cols.includes('hourly_rate_cents')) db.exec('ALTER TABLE bookings ADD COLUMN hourly_rate_cents INTEGER');
   return db;
 }

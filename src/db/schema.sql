@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   start_hobbs    REAL,
   end_hobbs      REAL,
   charge_cents   INTEGER,
+  hourly_rate_cents INTEGER,                                 -- FR_26: rate used when closed (Phase 2, D-74)
   closed_at      TEXT,
   CHECK (end_time > start_time)
 );
