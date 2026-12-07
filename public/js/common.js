@@ -290,3 +290,8 @@ export function page(html) {
   m.innerHTML = html;
   m.prepend(f);
 }
+
+/** Forget the cached app clock (after a Demo tools jump). */
+export function resetAppNow() {
+  nowCache = null;
+}

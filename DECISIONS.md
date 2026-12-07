@@ -367,3 +367,13 @@ Format: **D-nn — requirement(s)**: what was unclear → what we decided (tests
 - **D-105 — FR_22 (Squawks page).** The Mechanic's Squawks page lists all open squawks, newest
   first, with a link to the aircraft's Maintenance page (to ground it or record the repair).
   There is still no "close squawk" (D-07).
+- **D-106 — Demo tools and Outbox pages (DEMO_PLAN.md §1, not a requirement).** `demo.html` and
+  `outbox.html` are linked from the footer of every page (and the login page) when the Demo tools
+  API exists, i.e. not in production; they are not menu items, so Table 1 is unchanged. Any
+  logged-in role can open them (the demo is run with several accounts). The Demo tools page
+  shows the simulated date and the offset, has +1 hour / +1 day / +30 days / Reset to real time
+  (each runs the daily jobs and shows how many reminders and grounding notices were sent), Run
+  daily jobs now, and Reset demo data with a "Yes, reset all data" step; reset logs everyone
+  out, so the page returns to the login page with the confirmation. The Outbox lists every
+  stored email newest first (time, to, requirement, subject, body) with a Requirement filter
+  (FR_18, FR_23, FR_24).
